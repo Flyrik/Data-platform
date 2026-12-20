@@ -39,11 +39,9 @@ CREATE TABLE membre (
   email_normalise  VARCHAR2(100) GENERATED ALWAYS AS (LOWER(REPLACE(email, ' ', ''))) VIRTUAL,
   telephone        VARCHAR2(20),
   ville            VARCHAR2(50),
-
   date_adhesion    DATE          CONSTRAINT nn_membre_date_adhesion NOT NULL,
   id_mediatheque   NUMBER(3)     CONSTRAINT nn_membre_mediatheque NOT NULL,
   id_doublon_de    NUMBER(8),
-
   CONSTRAINT fk_membre_mediatheque FOREIGN KEY (id_mediatheque) REFERENCES mediatheque (id_mediatheque),
   CONSTRAINT fk_membre_doublon     FOREIGN KEY (id_doublon_de)  REFERENCES membre (id_membre),
   CONSTRAINT ck_membre_doublon_soi CHECK (id_doublon_de <> id_membre)
@@ -51,7 +49,7 @@ CREATE TABLE membre (
 
 -- RG5 : une seule ligne "principale" par adresse normalisee (les doublons pointent vers elle)
 CREATE UNIQUE INDEX uq_membre_email_principal
-  ON membre (CASE WHEN id_doublon_de IS NULL THEN email_normalise END);
+  ON membre (CASE WHEN id_doublon_de IS NULL THEN LOWER(REPLACE(email, ' ', '')) END);
 
 -- RG7, RG8, RG9
 CREATE TABLE atelier (
@@ -60,7 +58,6 @@ CREATE TABLE atelier (
   code_categorie  VARCHAR2(20)  CONSTRAINT nn_atelier_categorie NOT NULL,
   id_mediatheque  NUMBER(3)     CONSTRAINT nn_atelier_mediatheque NOT NULL,
   debut           DATE          CONSTRAINT nn_atelier_debut NOT NULL,
-
   duree_minutes   NUMBER(4)     CONSTRAINT nn_atelier_duree NOT NULL,
   capacite        NUMBER(4)     CONSTRAINT nn_atelier_capacite NOT NULL,
   prix_unitaire   NUMBER(7,2)   CONSTRAINT nn_atelier_prix NOT NULL,
@@ -106,7 +103,6 @@ CREATE TABLE inscription_rejet (
   montant           VARCHAR2(20),
   statut            VARCHAR2(20),
   id_groupe         VARCHAR2(20),
-
   motif             VARCHAR2(30)  CONSTRAINT nn_rejet_motif NOT NULL,
   date_rejet        DATE          DEFAULT SYSDATE CONSTRAINT nn_rejet_date NOT NULL,
   CONSTRAINT ck_rejet_motif CHECK (motif IN ('ATELIER_INEXISTANT', 'MONTANT_NEGATIF', 'DATE_APRES_DEBUT'))
