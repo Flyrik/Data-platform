@@ -5,6 +5,8 @@
 -- Le script s'arrete a la premiere erreur, sans laissé un chargement partiel valide.
 
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+-- Autorise les lignes vides a l'interieur d'une commande (sinon SQL*Plus l'abandonne)
+SET SQLBLANKLINES ON
 
 -- 1. TABLES EXTERNES : Oracle lit chaque CSV comme une table.
 
@@ -80,3 +82,17 @@ ORGANIZATION EXTERNAL (
   LOCATION ('inscriptions.csv')
 ) REJECT LIMIT 0;
 
+-- 2. VIDAGE, des tables filles vers les tables meres
+
+TRUNCATE TABLE inscription;
+TRUNCATE TABLE inscription_rejet;
+DELETE FROM atelier;
+DELETE FROM membre;
+DELETE FROM categorie;
+
+DELETE FROM mediatheque;
+
+
+-- 3 
+
+INSERT INTO mediatheque ()
