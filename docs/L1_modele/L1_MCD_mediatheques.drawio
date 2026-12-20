@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net">
   <diagram name="MCD" id="mcd">
-    <mxGraphModel dx="1622" dy="855" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1050" math="0" shadow="0">
+    <mxGraphModel dx="1622" dy="855" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1050" math="0" shadow="0" background="#ffffff">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -22,8 +22,8 @@
         <mxCell id="c7" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;APPARTENIR&lt;/b&gt;" vertex="1">
           <mxGeometry height="50" width="150" x="80" y="280" as="geometry" />
         </mxCell>
-        <mxCell id="c8" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;S&#39;INSCRIRE&lt;/b&gt;&lt;hr&gt;nb_places&lt;br&gt;montant&lt;br&gt;statut&lt;br&gt;id_groupe" vertex="1">
-          <mxGeometry height="122" width="170" x="470" y="230" as="geometry" />
+        <mxCell id="c8" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;S&#39;INSCRIRE&lt;/b&gt;&lt;hr&gt;id_inscription&lt;br&gt;nb_places&lt;br&gt;montant&lt;br&gt;statut&lt;br&gt;id_groupe" vertex="1">
+          <mxGeometry height="140" width="170" x="470" y="225" as="geometry" />
         </mxCell>
         <mxCell id="c9" parent="1" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" value="&lt;b&gt;ORGANISER&lt;/b&gt;" vertex="1">
           <mxGeometry height="50" width="150" x="250" y="660" as="geometry" />
