@@ -4,3 +4,13 @@
 - **Cause :** Explosion combinatoire en mémoire lors de la jointure globale sans point de départ filtré.
 - **Solution :** Ancrage de la requête sur un nœud `Personne` cible unique via son index d'unicité (`id_personne: 'NO_EMAIL_10505'`), et déplacement de `PROFILE` en tout début de requête.
 - **Résultat mesuré (`PROFILE`) :** Temps d'exécution de **`100 ms`**, **`21 755` `DbHits`**, et consommation mémoire ramenée à **`664 792` octets (~`649 Kio`)**.
+
+
+### MongoDB (L6) — Ports des shards, Zone Sharding et `cleanupOrphaned`
+- **Date :** 2026-12-20
+- **Ports des shards :** Identification et alignement des connexions sur les ports dédiés de chaque Replica Set : `shard1-rs` (Lille — `27018`), `shard2-rs` (Nantes — `27019`) et `shard3-rs` (Lyon — `27020`), pilotés via le routeur `mongos`.
+- **Comportement du Zone Sharding :** Avec un volume de `90,97 MiB` (inférieur à la taille de chunk par défaut de `128 MiB`), le sharding par défaut concentrait toutes les données sur un seul shard. L'activation du **Zone Sharding** par site (`01b_zones_sharding.js`) avec la clé `{ id_mediatheque: 1, id_atelier: 1 }` a forcé la répartition sur les 3 shards :
+  - `shard1-rs` (Lille) : `79 803` docs (`22,56 %`, `20,54 MiB`, `1` chunk)
+  - `shard2-rs` (Nantes) : `113 316` docs (`32,04 %`, `29,14 MiB`, `3` chunks)
+  - `shard3-rs` (Lyon) : `160 541` docs (`45,39 %`, `41,28 MiB`, `1` chunk)
+- **Purge des orphelins (`cleanupOrphaned`) :** Après migration des chunks par le balancer, des documents orphelins restaient temporairement sur `shard2a` en attente du *range deleter* (sans fausser le `countDocuments()` vu par `mongos`, resté exact à `353 660`). Exécution manuelle de `cleanupOrphaned` sur `shard2a` pour libérer proprement les données migrées.
