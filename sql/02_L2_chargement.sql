@@ -100,8 +100,8 @@ ALTER SESSION SET NLS_NUMERIC_CHARACTERS = '.,';
 -- 3.1 Mediatheques : 'siège' / 'site' du CSV -> 'SIEGE' / 'SITE' (pas d'accent dans la contrainte)
 INSERT INTO mediatheque (id_mediatheque, nom, ville, role)
 SELECT TO_NUMBER(id_mediatheque), nom, ville,
-       CASE WHEN LOWER(role) = 'site' THEN 'SITE'
-            WHEN LOWER(role) LIKE 'si_ge' THEN 'SIEGE' END   -- autre valeur -> NULL -> refusee
+       CASE WHEN LOWER(RTRIM(role, CHR(13))) = 'site' THEN 'SITE'
+            WHEN LOWER(RTRIM(role, CHR(13))) LIKE 'si_ge' THEN 'SIEGE' END   -- autre valeur -> NULL -> refusee
 FROM ext_mediatheque;
 
 -- 3.2 Categories : tirees des ateliers
@@ -114,7 +114,7 @@ SELECT DISTINCT categorie, categorie FROM ext_atelier;
 
 INSERT INTO membre (id_membre, nom, prenom, email, telephone, ville, date_adhesion, id_mediatheque, id_doublon_de)
 SELECT TO_NUMBER(id_membre), nom, prenom, email, telephone, ville,
-       TO_DATE(date_inscription, 'YYYY-MM-DD'), TO_NUMBER(id_mediatheque), NULL
+       TO_DATE(RTRIM(date_inscription, CHR(13)), 'YYYY-MM-DD'), TO_NUMBER(id_mediatheque), NULL
 FROM (SELECT e.*, MIN(TO_NUMBER(id_membre)) OVER (PARTITION BY LOWER(REPLACE(email, ' ', ''))) AS id_principal
       FROM ext_membre e)
 WHERE email IS NULL OR TO_NUMBER(id_membre) = id_principal;
@@ -122,7 +122,7 @@ WHERE email IS NULL OR TO_NUMBER(id_membre) = id_principal;
 
 INSERT INTO membre (id_membre, nom, prenom, email, telephone, ville, date_adhesion, id_mediatheque, id_doublon_de)
 SELECT TO_NUMBER(id_membre), nom, prenom, email, telephone, ville,
-       TO_DATE(date_inscription, 'YYYY-MM-DD'), TO_NUMBER(id_mediatheque), id_principal
+       TO_DATE(RTRIM(date_inscription, CHR(13)), 'YYYY-MM-DD'), TO_NUMBER(id_mediatheque), id_principal
 FROM (SELECT e.*, MIN(TO_NUMBER(id_membre)) OVER (PARTITION BY LOWER(REPLACE(email, ' ', ''))) AS id_principal
       FROM ext_membre e)
 
@@ -132,7 +132,7 @@ WHERE email IS NOT NULL AND TO_NUMBER(id_membre) <> id_principal;
 INSERT INTO atelier (id_atelier, libelle, code_categorie, id_mediatheque, debut, duree_minutes, capacite, prix_unitaire)
 SELECT TO_NUMBER(id_atelier), libelle, categorie, TO_NUMBER(id_mediatheque),
        TO_DATE(debut, 'YYYY-MM-DD HH24:MI:SS'),
-       TO_NUMBER(duree_minutes), TO_NUMBER(capacite), TO_NUMBER(prix_unitaire)
+       TO_NUMBER(duree_minutes), TO_NUMBER(capacite), TO_NUMBER(RTRIM(prix_unitaire, CHR(13)))
 FROM ext_atelier;
 
 -- 3.5  Inscriptions : une seule lecture du CSV
@@ -143,7 +143,7 @@ INSERT ALL
   ELSE
     INTO inscription_rejet (id_inscription, id_membre, id_atelier, date_inscription, nb_places, montant, statut, id_groupe, motif)
     VALUES (id_num, id_membre, id_atelier, date_inscription, nb_places, montant, statut, id_groupe, motif)
-SELECT e.id_membre, e.id_atelier, e.date_inscription, e.nb_places, e.montant, e.statut, e.id_groupe,
+SELECT e.id_membre, e.id_atelier, e.date_inscription, e.nb_places, e.montant, e.statut, RTRIM(e.id_groupe, CHR(13)) AS id_groupe,
        TO_NUMBER(e.id_inscription)                              AS id_num,
        TO_NUMBER(e.id_membre)                                   AS id_membre_num,
        TO_NUMBER(e.id_atelier)                                  AS id_atelier_num,
