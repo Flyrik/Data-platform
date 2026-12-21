@@ -158,7 +158,7 @@ FROM ext_inscription e
 LEFT JOIN atelier a ON a.id_atelier = TO_NUMBER(e.id_atelier);
 
 COMMIT ;
-- 4. VERIFICATION 
+-- 4. VERIFICATION 
 SELECT 'mediatheque' AS table_cible, COUNT(*) AS nb, 4 AS attendu FROM mediatheque
 UNION ALL SELECT 'categorie',          COUNT(*), 5      FROM categorie
 UNION ALL SELECT 'membre',             COUNT(*), 18992  FROM membre
