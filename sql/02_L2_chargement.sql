@@ -95,4 +95,42 @@ DELETE FROM mediatheque;
 
 -- 3 
 
+ALTER SESSION SET NLS_NUMERIC_CHARACTERS = '.,';
+
 INSERT INTO mediatheque ()
+
+-- 3. REMPLISSAGE DES TABLES DU MODELE
+
+-- Les montants du CSV ont un point decimal : on l'impose, quelle que soit la langue du client
+ALTER SESSION SET NLS_NUMERIC_CHARACTERS = '.,';
+
+-- 3.1 Mediatheques : 'siège' / 'site' du CSV -> 'SIEGE' / 'SITE' (pas d'accent dans la contrainte)
+INSERT INTO mediatheque (id_mediatheque, nom, ville, role)
+SELECT TO_NUMBER(id_mediatheque), nom, ville,
+       CASE WHEN LOWER(role) = 'site' THEN 'SITE'
+            WHEN LOWER(role) LIKE 'si_ge' THEN 'SIEGE' END   -- autre valeur -> NULL -> refusee
+FROM ext_mediatheque;
+
+-- 3.2 Categories : tirees des ateliers
+INSERT INTO categorie (code_categorie, libelle)
+
+SELECT DISTINCT categorie, categorie FROM ext_atelier;
+-- 3.3 Membres, en deux temps a cause de l'index unique sur l'email principal :
+--     d'abord une ligne par personne (le plus petit id de chaque  email normalise, et les membres sans email),
+--       puis les doublons, qui pointent vers cette ligne principale.
+
+INSERT INTO membre (id_membre, ,nom, prenom, email, telephone, ville, date_adhesion, id_mediateche, id_doublon_de)
+SELECT TO_NUMBER(id_membre), nom, prenom, email, telephone, ville,
+       TO_DATE(date_inscription, 'YYYY-MM-DD'), TO_NUMBER(id_mediatheque), NULL
+FROM (SELECT e.*, MIN(TO_NUMBER(id_membre)) OVER (PARTITION BY LOWER(REPLACE(email, ' ', ''))) AS id_principal
+      FROM ext_membre e)
+WHERE email IS NULL OR TO_NUMBER(id_membre) = id_principal;
+
+
+INSERT INTO membre (id_membre, nom, prenom, email, telephone, ville, date_adhesion, id_mediatheque, id_doublon_de)
+SELECT TO_NUMBER(id_membre), nom, prenom, email, telephone, ville,
+       TO_DATE(date_inscription, 'YYYY-MM-DD'), TO_NUMBER(id_mediatheque), id_principal
+FROM (SELECT e.*, MIN(TO_NUMBER(id_membre)) OVER (PARTITION BY LOWER(REPLACE(email, ' ', ''))) AS id_principal
+      FROM ext_membre e)
+      
+WHERE email IS NOT NULL AND TO_NUMBER(id_membre) <> id_principal;
