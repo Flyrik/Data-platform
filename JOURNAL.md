@@ -14,3 +14,10 @@
   - `shard2-rs` (Nantes) : `113 316` docs (`32,04 %`, `29,14 MiB`, `3` chunks)
   - `shard3-rs` (Lyon) : `160 541` docs (`45,39 %`, `41,28 MiB`, `1` chunk)
 - **Purge des orphelins (`cleanupOrphaned`) :** Après migration des chunks par le balancer, des documents orphelins restaient temporairement sur `shard2a` en attente du *range deleter* (sans fausser le `countDocuments()` vu par `mongos`, resté exact à `353 660`). Exécution manuelle de `cleanupOrphaned` sur `shard2a` pour libérer proprement les données migrées.
+
+
+
+### Oracle (L2) -> Export NoSQL (L6/L7) — Alignement sur la source de verite Oracle
+- **Date :** 2026-12-22
+- **Validation L1/L2 :** Execution des scripts Oracle (`00_prerequis_system.sql` a `04_L2_requetes.sql`). Concordance exacte confirmee : `C1 = 18 905` personnes distinctes, `C2 = 357` rejets, `353 660` inscriptions valides dont `C3 = 326 369` confirmees.
+- **Export RGPD :** Creation de `nosql/export_from_oracle.sql` (sortie dans `/tmp/` puis `docker cp` vers `data_clean/oracle_export/` car `/scripts` est monte en lecture seule). Les 5 CSV propres et sans donnees nominatives directes sont prets pour rejouer MongoDB et Neo4j.
