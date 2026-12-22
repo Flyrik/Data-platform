@@ -20,3 +20,28 @@ Erreurs, en relançant le script sur un Oracle neuf du kit :
   → l'index utilisait la colonne virtuelle `email_normalise`. Remplacée par `LOWER(REPLACE(email, ' ', ''))` dans l'index.
 
 Script relancé deux fois de suite sans erreur après correction.
+
+## L2 – Chargement et requêtes
+
+**21/12/2026**
+- Chargement des CSV par tables externes (`ORACLE_LOADER`) dans `02_L2_chargement.sql`, puis contrôles C1 à C9 (`03_L2_controles.sql`) et requêtes R1 à R10 (`04_L2_requetes.sql`).
+
+Décisions :
+- Lecture des CSV en pur SQL par tables externes, sans outil à installer.
+- Dossier `Data/` copié dans `scripts/` du kit, que le conteneur voit sous `/scripts/Data`.
+- Inscriptions triées en une seule passe (`INSERT ALL`) : valides dans `INSCRIPTION`, non valides dans `INSCRIPTION_REJET` avec un seul motif chacune.
+- Membre principal d'une adresse = plus petit `id_membre` parmi les doublons (`MIN(id) OVER (PARTITION BY email normalisé)`).
+- Script relançable : les tables sont vidées avant d'être remplies, et il s'arrête à la première erreur (`WHENEVER SQLERROR EXIT FAILURE ROLLBACK`).
+
+Problèmes rencontrés :
+- `club` n'a pas le droit de créer un DIRECTORY
+  → script `00_prerequis_system.sql`, lancé une fois avec `system`, qui crée `dir_csv` et donne la lecture à `club`.
+- Le dossier `/scripts` est monté en lecture seule : Oracle ne peut pas y écrire ses fichiers log, bad et discard
+  → `NOLOGFILE NOBADFILE NODISCARDFILE` sur les 4 tables externes.
+- Fins de ligne Windows : un `\r` reste collé à la dernière colonne de chaque ligne
+  → `RTRIM(..., CHR(13))` sur la dernière colonne de chaque CSV.
+- Lignes vides dans les requêtes coupées par SQL*Plus → `SET SQLBLANKLINES ON`.
+- R4 (division, double `NOT EXISTS`) : 8 min 42 s
+  → hint `MATERIALIZE` sur la sous-requête `frequente` (couples personne–site), calculée une seule fois : 37 s. Résultat vérifié par un second calcul, par comptage des sites distincts (R4 bis).
+
+Vérification : 4 médiathèques, 18 992 membres, 61 224 ateliers, 353 660 inscriptions valides et 357 rejetées (354 017 lignes). C1 à C9 identiques au calcul de référence fait à part sur les CSV ; captures en annexe du rapport.
