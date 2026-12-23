@@ -21,3 +21,11 @@
 - **Date :** 2026-12-22
 - **Validation L1/L2 :** Execution des scripts Oracle (`00_prerequis_system.sql` a `04_L2_requetes.sql`). Concordance exacte confirmee : `C1 = 18 905` personnes distinctes, `C2 = 357` rejets, `353 660` inscriptions valides dont `C3 = 326 369` confirmees.
 - **Export RGPD :** Creation de `nosql/export_from_oracle.sql` (sortie dans `/tmp/` puis `docker cp` vers `data_clean/oracle_export/` car `/scripts` est monte en lecture seule). Les 5 CSV propres et sans donnees nominatives directes sont prets pour rejouer MongoDB et Neo4j.
+
+### MongoDB (L6/L7) — Rechargement complet depuis l'export Oracle L2
+- **Date :** 2026-12-23
+- **Action :** Purge de l'ancienne base issue de Python et reimport direct via `mongoimport` des CSV exportes d'Oracle (`ateliers.csv` : `61 224` docs, `inscriptions_valides.csv` : `353 660` docs).
+- **Incidents resolus :**
+  - Purge des documents orphelins sur `shard1-rs` apres migration des chunks (`orphanCleanupDelaySecs: 0` + `cleanupOrphaned`) pour ramener le total cluster a exactement `353 660`.
+  - Alignement des champs dans `02_mesures_sharding.js` (`id_membre` -> `id_personne`, `places_restantes` -> `capacite`).
+- **Validation :** Repartition Zone Sharding conforme a Oracle `R8`/`R10` (Lille `79 803`, Nantes `113 316`, Lyon `160 541`), plans `SINGLE_SHARD` / `SHARD_MERGE` et recherche catalogue L7 sauvegardes dans `nosql/mongodb/mesures_sortie.txt`.

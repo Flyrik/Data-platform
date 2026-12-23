@@ -10,14 +10,14 @@ printjson(
 
 print("=== 3. REQUETE TRANSVERSALE (sans la cle -> SCATTER_GATHER) ===");
 printjson(
-  db.inscriptions.find({ id_membre: 7058 }).explain("executionStats").queryPlanner.winningPlan
+  db.inscriptions.find({ id_personne: 7058 }).explain("executionStats").queryPlanner.winningPlan
 );
 
-print("=== 4. RECHERCHE CATALOGUE L7 (ateliers d'été à Nantes, catégorie jeux) ===");
+print("=== 4. RECHERCHE CATALOGUE L7 (ateliers d'ete a Nantes, categorie jeux) ===");
 db.ateliers.createIndex({ ville: 1, categorie: 1, debut: 1 });
 printjson(
   db.ateliers.find(
-    { ville: "Nantes", categorie: "jeux", debut: { $gte: "2026-06-01" }, places_restantes: { $gt: 0 } },
-    { libelle: 1, debut: 1, prix_unitaire: 1, places_restantes: 1, _id: 0 }
+    { ville: "Nantes", categorie: "jeux", debut: { $gte: "2026-06-01" }, capacite: { $gt: 0 } },
+    { libelle: 1, debut: 1, prix_unitaire: 1, capacite: 1, _id: 0 }
   ).limit(5).toArray()
 );
