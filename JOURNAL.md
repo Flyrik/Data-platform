@@ -1,41 +1,39 @@
-### Neo4j (L7) — Dépassement mémoire lors de la recommandation collaborative
-- **Date :** 2026-12-20
-- **Problème :** La requête collaborative globale (croisant les 18 905 personnes entre elles) a déclenché l'erreur `dbms.memory.transaction.total.max threshold reached` (dépassement du plafond mémoire transactionnel de `716,8 MiB`).
-- **Cause :** Explosion combinatoire en mémoire lors de la jointure globale sans point de départ filtré.
-- **Solution :** Ancrage de la requête sur un nœud `Personne` cible unique via son index d'unicité (`id_personne: 'NO_EMAIL_10505'`), et déplacement de `PROFILE` en tout début de requête.
-- **Résultat mesuré (`PROFILE`) :** Temps d'exécution de **`100 ms`**, **`21 755` `DbHits`**, et consommation mémoire ramenée à **`664 792` octets (~`649 Kio`)**.
+# Journal de bord — Livrables L6 (Distribution) & L7 (NoSQL)
 
+**Auteur :** Reda (Groupe 01 — Réseau de médiathèques)
 
-### MongoDB (L6) — Ports des shards, Zone Sharding et `cleanupOrphaned`
-- **Date :** 2026-12-20
-- **Ports des shards :** Identification et alignement des connexions sur les ports dédiés de chaque Replica Set : `shard1-rs` (Lille — `27018`), `shard2-rs` (Nantes — `27019`) et `shard3-rs` (Lyon — `27020`), pilotés via le routeur `mongos`.
-- **Comportement du Zone Sharding :** Avec un volume de `90,97 MiB` (inférieur à la taille de chunk par défaut de `128 MiB`), le sharding par défaut concentrait toutes les données sur un seul shard. L'activation du **Zone Sharding** par site (`01b_zones_sharding.js`) avec la clé `{ id_mediatheque: 1, id_atelier: 1 }` a forcé la répartition sur les 3 shards :
-  - `shard1-rs` (Lille) : `79 803` docs (`22,56 %`, `20,54 MiB`, `1` chunk)
-  - `shard2-rs` (Nantes) : `113 316` docs (`32,04 %`, `29,14 MiB`, `3` chunks)
-  - `shard3-rs` (Lyon) : `160 541` docs (`45,39 %`, `41,28 MiB`, `1` chunk)
-- **Purge des orphelins (`cleanupOrphaned`) :** Après migration des chunks par le balancer, des documents orphelins restaient temporairement sur `shard2a` en attente du *range deleter* (sans fausser le `countDocuments()` vu par `mongos`, resté exact à `353 660`). Exécution manuelle de `cleanupOrphaned` sur `shard2a` pour libérer proprement les données migrées.
+---
 
+### 2026-12-20 — Neo4j (L7) : Dépassement mémoire sur la recommandation collaborative (prototype initial)
+- **Contexte :** Premiers tests sur le graphe chargé depuis le prototype de prétraitement Python (`prepare_data.py`).
+- **Erreur rencontrée :** La requête collaborative globale (croisant les 18 905 personnes entre elles) a échoué avec le message exact : `dbms.memory.transaction.total.max threshold reached` (plafond mémoire transactionnel de `716,8 MiB` atteint).
+- **Cause :** Explosion combinatoire en mémoire lors de la traversée globale sans point d'ancrage filtré.
+- **Résolution :** Ancrage de la requête sur un nœud `:Personne` unique via contrainte d'unicité (`id_personne: 'NO_EMAIL_10505'` sur ce prototype) et placement de `PROFILE` en tête de requête.
+- **Mesure intermédiaire :** `100 ms`, `21 755 DbHits`, `664 792 octets` (~`649 Kio`) — résultat ensuite recalculé après alignement sur Oracle L2 (voir entrée du 24/12).
 
+### 2026-12-20 — MongoDB (L6) : Ports des shards, Zone Sharding et `cleanupOrphaned` (prototype initial)
+- **Décision technique :** Alignement des connexions sur les ports dédiés de chaque Replica Set : `shard1-rs` (Lille — `27018`), `shard2-rs` (Nantes — `27019`) et `shard3-rs` (Lyon — `27020`), pilotés par `mongos`.
+- **Impasse rencontrée :** Sur ce premier jeu de données (`90,97 MiB`, inférieur à la taille de chunk par défaut de `128 MiB`), le sharding par défaut concentrait tous les documents sur un seul shard.
+- **Résolution :** Activation du **Zone Sharding** par site (`01b_zones_sharding.js`) sur la clé composée `{ id_mediatheque: 1, id_atelier: 1 }`, forçant la distribution sur les 3 shards (`79 803` / `113 316` / `160 541` documents).
+- **Incident de migration :** Des documents orphelins persistaient temporairement sur `shard2a` en attente du *range deleter* (sans fausser le `countDocuments()` logique via `mongos`, resté à `353 660`). Purge manuelle effectuée via `cleanupOrphaned`.
 
-### Oracle (L2) -> Export NoSQL (L6/L7) — Alignement sur la source de verite Oracle
-- **Date :** 2026-12-22
-- **Validation L1/L2 :** Execution des scripts Oracle (`00_prerequis_system.sql` a `04_L2_requetes.sql`). Concordance exacte confirmee : `C1 = 18 905` personnes distinctes, `C2 = 357` rejets, `353 660` inscriptions valides dont `C3 = 326 369` confirmees.
-- **Export RGPD :** Creation de `nosql/export_from_oracle.sql` (sortie dans `/tmp/` puis `docker cp` vers `data_clean/oracle_export/` car `/scripts` est monte en lecture seule). Les 5 CSV propres et sans donnees nominatives directes sont prets pour rejouer MongoDB et Neo4j.
+### 2026-12-22 — Oracle (L2) → Export NoSQL : Alignement sur la source de vérité unique
+- **Décision d'architecture :** Abandon du prétraitement Python (`prepare_data.py`) afin d'éviter toute divergence de schéma ou d'identifiants entre le relationnel et le NoSQL. Oracle (`L2`) devient la source de vérité unique pour tous les moteurs.
+- **Validation L1/L2 :** Exécution des scripts `00_prerequis_system.sql` à `04_L2_requetes.sql` confirmant `C1 = 18 905` personnes distinctes, `C2 = 357` rejets et `353 660` inscriptions valides dont `C3 = 326 369` confirmées.
+- **Contrainte technique résolue :** Le dossier `/scripts` du conteneur Oracle étant monté en lecture seule, création de `nosql/export_from_oracle.sql` écrivant les 5 CSV anonymisés (sans nom, prénom, e-mail ni téléphone) dans `/tmp/`, puis récupération via `docker cp` vers `data_clean/oracle_export/`.
 
-### MongoDB (L6/L7) — Rechargement complet depuis l'export Oracle L2
-- **Date :** 2026-12-23
-- **Action :** Purge de l'ancienne base issue de Python et reimport direct via `mongoimport` des CSV exportes d'Oracle (`ateliers.csv` : `61 224` docs, `inscriptions_valides.csv` : `353 660` docs).
-- **Incidents resolus :**
-  - Purge des documents orphelins sur `shard1-rs` apres migration des chunks (`orphanCleanupDelaySecs: 0` + `cleanupOrphaned`) pour ramener le total cluster a exactement `353 660`.
-  - Alignement des champs dans `02_mesures_sharding.js` (`id_membre` -> `id_personne`, `places_restantes` -> `capacite`).
-- **Validation :** Repartition Zone Sharding conforme a Oracle `R8`/`R10` (Lille `79 803`, Nantes `113 316`, Lyon `160 541`), plans `SINGLE_SHARD` / `SHARD_MERGE` et recherche catalogue L7 sauvegardes dans `nosql/mongodb/mesures_sortie.txt`.
+### 2026-12-23 — MongoDB (L6/L7) : Rechargement complet depuis Oracle L2 et mesures finales
+- **Action :** Purge de l'ancienne base prototype et réimport direct via `mongoimport --ignoreBlanks` des exports Oracle (`ateliers.csv` : `61 224` docs, `inscriptions_valides.csv` : `353 660` docs).
+- **Incidents résolus :**
+  - Purge des documents orphelins sur `shard1-rs` après migration des chunks (`orphanCleanupDelaySecs: 0` + `cleanupOrphaned`) pour stabiliser le volume exact à `353 660` documents (`63,19 MiB`, chunks `3 / 1 / 1`).
+  - Alignement des noms de champs dans `02_mesures_sharding.js` sur le schéma Oracle (`id_membre` → `id_personne`, `places_restantes` → `capacite`).
+- **Résultat final (`nosql/mongodb/mesures_sortie.txt`) :** Répartition conforme à Oracle `R8`/`R10` (Lille `79 803` / `14,27 MiB`, Nantes `113 316` / `20,25 MiB`, Lyon `160 541` / `28,66 MiB`), plans `SINGLE_SHARD` (`IXSCAN`) et `SHARD_MERGE` (`COLLSCAN`) validés, recherche catalogue L7 vérifiée.
 
-### Neo4j (L7) — Rechargement du graphe depuis Oracle L2 et cloture de la branche l7-nosql
-- **Date :** 2026-12-24
-- **Action :** Copie des 4 CSV propres d'Oracle dans le volume `/donnees` de Neo4j et rechargement complet (`18 905` noeuds `:Personne`, `61 224` `:Atelier`, `4` `:Mediatheque`, `5` `:Categorie` et `326 369` relations `:A_RESERVE` confirmees `C3`). Retrait de l'ancien script `nosql/prepare_data.py` remplace par `nosql/export_from_oracle.sql` et mise a jour de `nosql/neo4j/README.md`.
-- **Validation :** Recommandations collaboratives et par categorie locale sur `id_personne = 7058` + plan `PROFILE` detaille (`NodeUniqueIndexSeek` en 2 DB Hits, `10 506` DB Hits au total, 6 ms a chaud) sauvegardes en UTF-8 dans `nosql/neo4j/resultats_neo4j.txt`.
+### 2026-12-24 — Neo4j (L7) : Rechargement depuis Oracle L2 et clôture de `l7-nosql`
+- **Action :** Copie des 4 CSV propres d'Oracle dans `/donnees` et rechargement complet du graphe (`4` `:Mediatheque`, `5` `:Categorie`, `18 905` `:Personne`, `61 224` `:Atelier`, `326 369` relations `:A_RESERVE` confirmées `C3`). Retrait de l'ancien script `nosql/prepare_data.py` au profit de `nosql/export_from_oracle.sql` et mise à jour de `nosql/neo4j/README.md`.
+- **Résultat final (`nosql/neo4j/resultats_neo4j.txt`) :** Recommandations collaboratives et locales validées sur `id_personne = 7058` avec plan `PROFILE` (`NodeUniqueIndexSeek` en `2 DbHits`, `10 506 DbHits` au total, `217 144 octets` / `~212 Kio`, `6 ms` à chaud).
 
-### Distribution Oracle & Synthese CAP/PACELC (L6) — Cloture de la branche l6-distribution
-- **Date :** 2026-12-25
-- **Oracle distribue :** Mise en place dans `distribution/` de la fragmentation horizontale sur 3 schemas de sites (`SITE_LILLE`, `SITE_NANTES`, `SITE_LYON`), replication des referentiels (`MEDIATHEQUE`, `CATEGORIE`), vues globales `UNION ALL` (ecart = 0 sur `61 224` ateliers et `353 660` inscriptions) et validation du scenario de panne/reprise du site de Lyon avec file d'attente `FILE_ATTENTE_INSCRIPTIONS` (`353 661` apres reprise puis restauration a `353 660`).
-- **Synthese architecturale :** Redaction de `docs/L6_CAP_PACELC.md` et consolidation finale de `docs/ADR-02.md` avec les indicateurs metier Oracle L2 (`C1` a `C8`, `R9`, `R10`) et les mesures reelles MongoDB/Neo4j.
+### 2026-12-24 — Oracle distribué (L6), synthèse CAP/PACELC et consolidation ADR-02
+- **Oracle distribué (`distribution/`) :** Mise en place de la fragmentation horizontale sur 3 schémas (`SITE_LILLE`, `SITE_NANTES`, `SITE_LYON`), réplication de `MEDIATHEQUE` et `CATEGORIE`, et vues globales `UNION ALL` au Siège (`CLUB`) vérifiant un écart de `0` sur les `61 224` ateliers et `353 660` inscriptions.
+- **Test de panne et reprise (`02_panne_et_reprise.sql`) :** La coupure d'accès à `SITE_LYON` déclenche l'erreur attendue sur la vue fédérée (`ORA-04063: view "CLUB.V_GLOBAL_INSCRIPTION" has errors`), tout en maintenant l'autonomie locale de Lille (`79 803`) et Nantes (`113 316`). La file d'attente `FILE_ATTENTE_INSCRIPTIONS` absorbe l'opération inter-sites (`999999`), rejouée à la reprise (`353 661`, état `SYNCHRONISEE`) puis nettoyée pour restaurer `353 660` (`distribution/resultats_oracle_distribue.txt`).
+- **Documentation & Git :** Rédaction de `docs/L6_CAP_PACELC.md`, mise en conformité de `docs/ADR-02.md` sur le modèle officiel en 8 rubriques (tableau critères `−−` à `++`, seuil de révision, volet RGPD complet), résolution des conflits de fusion (`add/add`) et intégration de `l7-nosql` et `l6-distribution` dans `main`.
