@@ -29,3 +29,13 @@
   - Purge des documents orphelins sur `shard1-rs` apres migration des chunks (`orphanCleanupDelaySecs: 0` + `cleanupOrphaned`) pour ramener le total cluster a exactement `353 660`.
   - Alignement des champs dans `02_mesures_sharding.js` (`id_membre` -> `id_personne`, `places_restantes` -> `capacite`).
 - **Validation :** Repartition Zone Sharding conforme a Oracle `R8`/`R10` (Lille `79 803`, Nantes `113 316`, Lyon `160 541`), plans `SINGLE_SHARD` / `SHARD_MERGE` et recherche catalogue L7 sauvegardes dans `nosql/mongodb/mesures_sortie.txt`.
+
+### Neo4j (L7) — Rechargement du graphe depuis Oracle L2 et cloture de la branche l7-nosql
+- **Date :** 2026-12-24
+- **Action :** Copie des 4 CSV propres d'Oracle dans le volume `/donnees` de Neo4j et rechargement complet (`18 905` noeuds `:Personne`, `61 224` `:Atelier`, `4` `:Mediatheque`, `5` `:Categorie` et `326 369` relations `:A_RESERVE` confirmees `C3`). Retrait de l'ancien script `nosql/prepare_data.py` remplace par `nosql/export_from_oracle.sql` et mise a jour de `nosql/neo4j/README.md`.
+- **Validation :** Recommandations collaboratives et par categorie locale sur `id_personne = 7058` + plan `PROFILE` detaille (`NodeUniqueIndexSeek` en 2 DB Hits, `10 506` DB Hits au total, 6 ms a chaud) sauvegardes en UTF-8 dans `nosql/neo4j/resultats_neo4j.txt`.
+
+### Distribution Oracle & Synthese CAP/PACELC (L6) — Cloture de la branche l6-distribution
+- **Date :** 2026-12-25
+- **Oracle distribue :** Mise en place dans `distribution/` de la fragmentation horizontale sur 3 schemas de sites (`SITE_LILLE`, `SITE_NANTES`, `SITE_LYON`), replication des referentiels (`MEDIATHEQUE`, `CATEGORIE`), vues globales `UNION ALL` (ecart = 0 sur `61 224` ateliers et `353 660` inscriptions) et validation du scenario de panne/reprise du site de Lyon avec file d'attente `FILE_ATTENTE_INSCRIPTIONS` (`353 661` apres reprise puis restauration a `353 660`).
+- **Synthese architecturale :** Redaction de `docs/L6_CAP_PACELC.md` et consolidation finale de `docs/ADR-02.md` avec les indicateurs metier Oracle L2 (`C1` a `C8`, `R9`, `R10`) et les mesures reelles MongoDB/Neo4j.

@@ -1,0 +1,247 @@
+﻿
+SQL*Plus: Release 23.26.4.0.0 - Production on Thu Dec 24 20:48:43 2026
+Version 23.26.4.0.0
+
+Copyright (c) 1982, 2026, Oracle.  All rights reserved.
+
+Last Successful login time: Tue Dec 22 2026 22:30:03 +00:00
+
+Connected to:
+Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free
+Version 23.26.4.0.0
+
+SQL> string "'" missing terminating quote (').
+SQL> SQL> SQL> SQL> SQL> SQL> SQL> SQL> SQL> SQL>   2    3    4    5    6  
+PL/SQL procedure successfully completed.
+
+SQL> SQL> 
+User created.
+
+SQL> 
+User created.
+
+SQL> 
+User created.
+
+SQL> SQL> 
+Grant succeeded.
+
+SQL> SQL> SQL> 
+Table created.
+
+SQL> 
+Table created.
+
+SQL> 
+Table created.
+
+SQL> SQL> 
+Table created.
+
+SQL> 
+Table created.
+
+SQL> 
+Table created.
+
+SQL> SQL> SQL> 
+Table created.
+
+SQL> 
+Table created.
+
+SQL> 
+Table created.
+
+SQL> SQL> 
+Table altered.
+
+SQL> 
+Table altered.
+
+SQL> 
+Table altered.
+
+SQL> SQL> 
+Table altered.
+
+SQL> 
+Table altered.
+
+SQL> 
+Table altered.
+
+SQL> SQL> SQL>   2  
+Table created.
+
+SQL> SQL>   2  
+Table created.
+
+SQL> SQL>   2  
+Table created.
+
+SQL> SQL> 
+Table altered.
+
+SQL> 
+Table altered.
+
+SQL> 
+Table altered.
+
+SQL> SQL> SQL> 
+Grant succeeded.
+
+SQL> 
+Grant succeeded.
+
+SQL> 
+Grant succeeded.
+
+SQL> 
+Grant succeeded.
+
+SQL> 
+Grant succeeded.
+
+SQL> 
+Grant succeeded.
+
+SQL> SQL> SQL>   2    3    4    5    6  
+View created.
+
+SQL> SQL>   2    3    4    5    6  
+View created.
+
+SQL> SQL> SQL>   2    3  
+NOEUD_ NB_ATELIERS
+------ -----------
+LILLE	     13665
+NANTES	     19592
+LYON	     27967
+	     61224
+
+4 rows selected.
+
+SQL> SQL>   2    3  
+NOEUD_ NB_INSCRIPTIONS	  CA_BRUT
+------ --------------- ----------
+LILLE		 79803	   867171
+NANTES		113316	  1234957
+LYON		160541	  1768839
+		353660	  3870967
+
+4 rows selected.
+
+SQL> SQL>   2    3  
+ECART_ATELIERS ECART_INSCRIPTIONS
+-------------- ------------------
+	     0			0
+
+1 row selected.
+
+SQL> SQL> Disconnected from Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free
+Version 23.26.4.0.0
+
+SQL*Plus: Release 23.26.4.0.0 - Production on Thu Dec 24 20:48:47 2026
+Version 23.26.4.0.0
+
+Copyright (c) 1982, 2026, Oracle.  All rights reserved.
+
+Last Successful login time: Thu Dec 24 2026 20:48:43 +00:00
+
+Connected to:
+Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free
+Version 23.26.4.0.0
+
+SQL> string "'" missing terminating quote (').
+SQL> SQL> SQL> SQL> SQL> SQL> SQL> SQL> SQL> SQL>   2    3    4    5  
+PL/SQL procedure successfully completed.
+
+SQL> SQL>   2    3    4    5    6    7    8    9   10   11   12  
+Table created.
+
+SQL> SQL> SQL> SQL> SQL> 
+Revoke succeeded.
+
+SQL> 
+Revoke succeeded.
+
+SQL> SQL> SQL>   2    3    4    5    6    7    8    9   10  >>> ECHEC ATTENDU SUR VUE GLOBALE (Lyon injoignable) : ORA-04063: view "CLUB.V_GLOBAL_INSCRIPTION" has errors
+
+PL/SQL procedure successfully completed.
+
+SQL> SQL> SQL>   2    3  
+STATUT_NOEUD	  NB_INSCRIPTIONS
+----------------- ---------------
+LILLE_DISPONIBLE	    79803
+NANTES_DISPONIBLE	   113316
+
+2 rows selected.
+
+SQL> SQL> SQL>   2    3    4    5  
+1 row created.
+
+SQL> 
+Commit complete.
+
+SQL> SQL>   2  
+ID_ATTENTE SITE_CIBLE		    ID_INSCRIPTION	ID_MEMBRE ID_ATELIER ETAT_SYNC
+---------- -------------------- -------------- ---------- ---------- --------------------
+	 1      LYON 			      999999	     7058	   2         EN_ATTENTE
+
+1 row selected.
+
+SQL> SQL> SQL> SQL> SQL> 
+Grant succeeded.
+
+SQL> 
+Grant succeeded.
+
+SQL> SQL> 
+View altered.
+
+SQL> 
+View altered.
+
+SQL> SQL>   2    3    4    5    6  
+1 row created.
+
+SQL> SQL>   2    3  
+1 row updated.
+
+SQL> 
+Commit complete.
+
+SQL> SQL> SQL>   2    3  
+NOEUD_ NB_APRES_REPRISE
+------ ----------------
+LILLE		  79803
+NANTES		 113316
+LYON		 160542
+		 353661
+
+4 rows selected.
+
+SQL> SQL>   2  
+ID_ATTENTE SITE_CIBLE		ID_INSCRIPTION ETAT_SYNC
+---------- -------------------- -------------- --------------------
+	 1 LYON 			999999 SYNCHRONISEE
+
+1 row selected.
+
+SQL> SQL> SQL> 
+1 row deleted.
+
+SQL> 
+Commit complete.
+
+SQL> SQL> 
+TOTAL_FINAL_RESTAURE
+--------------------
+	      353660
+
+1 row selected.
+
+SQL> SQL> Disconnected from Oracle AI Database 26ai Free Release 23.26.4.0.0 - Develop, Learn, and Run for Free
+Version 23.26.4.0.0
