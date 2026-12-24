@@ -1,91 +1,76 @@
-# ADR-02 : Architecture polyglotte (MongoDB shardé + Neo4j) pour la distribution et le moteur de recommandation
+﻿# ADR-02 · Distribuer les inscriptions par site dans MongoDB et calculer les recommandations dans Neo4j
 
-* **Statut :** Accepté
-* **Date :** Décembre 2026
-* **Auteur :** Reda (Groupe 01 — Réseau de médiathèques)
-* **Périmètre :** Livrables L6 (Distribution), L7 (NoSQL)
+- **Statut :** Accepté le 24/12/2026
+- **Auteur :** Reda (Groupe 01 — Réseau de médiathèques)
+- **Périmètre :** Livrables L6 (Distribution), L7 (NoSQL)
 
 ---
 
 ## 1. Contexte
 
-Le réseau de médiathèques regroupe **4 sites** (`Siège` à Paris, `Lille`, `Nantes`, `Lyon`) pour un jeu de données nettoyé comprenant **18 905 personnes distinctes** (`C1`), **61 224 ateliers** et **353 660 inscriptions valides** (`357` inscriptions invalides rejetées — `C2`), dont **326 369 inscriptions confirmées** (`C3`).
+Le réseau de médiathèques regroupe **4 sites** (`Siège` à Paris, `Lille`, `Nantes`, `Lyon`) pour un socle nettoyé sous Oracle (`L2`) de **18 905 personnes distinctes** (`C1`), **61 224 ateliers** (`13 665` à Lille, `19 592` à Nantes, `27 967` à Lyon) et **353 660 inscriptions valides** (`357` rejets `C2`), dont **326 369 confirmées** (`C3`). L'analyse métier révèle trois réalités : un pic brutal de **15 524 opérations le 08/06/2026** (`C4`/`R9`) avec **26 ateliers en sur-réservation** (`C7`), une localité supérieure à **92,7 % par site** (`R10` : `92,7 %` Lille, `93,4 %` Nantes, `94,3 %` Lyon) coexistant avec **11 561 usagers multi-sites** (`C6`) et **1 937 groupes multi-sites** (`C8`), ainsi qu'un besoin de recommandation collaborative multi-sauts.
 
-Un seul moteur relationnel (Oracle) reste adapté pour la cohérence transactionnelle forte et la gestion administrative de référence, mais montre ses limites sur deux besoins précis :
-1. **Répartir physiquement les données par site** tout en conservant une recherche rapide dans le catalogue des ateliers (`L6` / `L7`).
-2. **Calculer des recommandations d'ateliers** basées sur les comportements croisés des usagers (filtrage collaboratif à plusieurs sauts), coûteuses en jointures SQL (`L7`).
+**Contrainte de confidentialité et de localisation retenue :** les données nominatives des usagers (nom, prénom, e-mail, téléphone) ne doivent jamais quitter la base relationnelle de référence Oracle, et chaque site doit conserver l'autonomie opérationnelle de ses ateliers et inscriptions.
 
 ---
 
-## 2. Décision
+## 2. Options envisagées
 
-Adopter une **architecture polyglotte** complémentaire au socle relationnel :
-
-1. **MongoDB 8.0 en cluster shardé (avec Zone Sharding)** pour :
-   * le catalogue enrichi des ateliers (avec pré-calcul des `places_confirmees` et `places_restantes`) ;
-   * la distribution géographique des inscriptions sur 3 shards Replica Sets (`shard1-rs` pour Lille, `shard2-rs` pour Nantes, `shard3-rs` pour Lyon) pilotés par un config server (`configsvr1`) et un routeur (`mongos`).
-   * **Clé de sharding choisie :** clé composée `{ id_mediatheque: 1, id_atelier: 1 }`, alignée sur les accès opérationnels locaux par site.
-2. **Neo4j 5** pour le graphe de recommandations d'ateliers :
-   * nœuds `:Mediatheque`, `:Atelier`, `:Categorie`, `:Personne` ;
-   * relations `:SE_DEROULE_A`, `:APPARTIENT_A` et `:A_RESERVE` (chargées uniquement à partir des `326 369` inscriptions confirmées).
+- **A · Tout en Oracle distribué :** 3 schémas par site (`SITE_LILLE`, `SITE_NANTES`, `SITE_LYON`) avec vues globales `UNION ALL` et vues matérialisées pour le catalogue et les recommandations par auto-jointures SQL.
+- **B · Architecture polyglotte auto-hébergée (Oracle + MongoDB Zone Sharding + Neo4j) :** Oracle garantit les transactions ACID et les données nominatives ; MongoDB 8.0 distribue les inscriptions par site (`{ id_mediatheque: 1, id_atelier: 1 }`) et sert le catalogue ; Neo4j 5.26 calcule les recommandations collaboratives sur des identifiants pseudonymisés.
+- **C · Architecture polyglotte cloud managée (Oracle + MongoDB Atlas + Neo4j AuraDB) :** même séparation fonctionnelle que B, mais déléguée à des services managés hébergés en région UE (coût récurrent, moindre maîtrise physique et dépendance fournisseur).
 
 ---
 
-## 3. Alternatives considérées
+## 3. Critères
 
-| Option | Avantages | Limites / Raison du rejet |
-| :--- | :--- | :--- |
-| **Tout en relationnel (Oracle seul)** | Cohérence ACID native, un seul moteur à administrer | Requêtes collaboratives à plusieurs sauts lourdes en jointures ; catalogue moins flexible |
-| **MongoDB seul (avec sharding par défaut)** | Un seul moteur NoSQL | Pas adapté aux traversées de graphe ; avec un volume de `90,97 MiB` (< taille de chunk par défaut de `128 MiB`), MongoDB concentre tout sur un seul shard sans Zone Sharding |
-| **MongoDB (Zone Sharding) + Neo4j (retenue)** | Chaque moteur est utilisé sur son point fort : localisation par site + catalogue, et recommandation par graphe | Deux moteurs supplémentaires à exploiter, synchroniser et superviser |
-
----
-
-## 4. Conséquences et preuves mesurées
-
-### 4.1. MongoDB — Distribution par site (`L6`)
-
-Après activation du **Zone Sharding** par site (`01b_zones_sharding.js`) et purge des documents orphelins (`cleanupOrphaned` sur `shard2a`), la collection `mediatheques.inscriptions` (`353 660` documents, `90,97 MiB`, taille moyenne `269 B`) est répartie comme suit :
-
-| Shard / Site | Documents | Part des documents | Volume | Part des données | Chunks |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| `shard1-rs` (Lille — `27018`) | `79 803` | `22,56 %` | `20,54 MiB` | `22,58 %` | `1` |
-| `shard2-rs` (Nantes — `27019`) | `113 316` | `32,04 %` | `29,14 MiB` | `32,03 %` | `3` |
-| `shard3-rs` (Lyon — `27020`) | `160 541` | `45,39 %` | `41,28 MiB` | `45,38 %` | `1` |
-| **Total cluster** | **`353 660`** | **`100 %`** | **`90,97 MiB`** | **`100 %`** | **`5`** |
-
-*Note d'exploitation :* le `countDocuments()` vu par `mongos` est resté exact (`353 660`) même avant la purge manuelle des orphelins laissés temporairement par le *range deleter*.
-
-### 4.2. MongoDB — Plans d'exécution et recherche catalogue (`L6` / `L7`)
-
-* **Requête ciblée** (avec la clé `id_mediatheque: 4` et `id_atelier: 2`) : plan **`SINGLE_SHARD`** routé uniquement vers `shard3-rs` (Lyon), avec accès indexé **`IXSCAN`** (`id_mediatheque_1_id_atelier_1`).
-* **Requête transversale** (sans la clé, filtre sur `id_membre: 7058`) : plan **`SHARD_MERGE`** interrogeant les **3 shards en parallèle** (`COLLSCAN` + `SHARDING_FILTER`). Cela met en évidence le compromis clé : une requête sans la clé de sharding perd le bénéfice du routage ciblé.
-* **Recherche catalogue (`L7`) :** l'index composé `{ ville: 1, categorie: 1, debut: 1 }` répond aux filtres multi-critères (ex. ateliers d'été à Nantes en catégorie `jeux` avec `places_restantes`).
-
-### 4.3. Neo4j — Recommandations et performance mémoire (`L7`)
-
-Le chargement via `LOAD CSV` par lots de `5 000` lignes (`01_load_neo4j.cypher`) a intégré **`18 905` personnes**, **`326 369` réservations confirmées** et **`61 155` ateliers réservés**.
-
-* **Limite observée (requête globale non ancrée) :** une recommandation collaborative croisant toutes les personnes entre elles a atteint le plafond mémoire du conteneur (`dbms.memory.transaction.total.max threshold reached` : `715,0 MiB` utilisés sur `716,8 MiB`).
-* **Correctif appliqué :** ancrage sur un seul nœud de départ via l'index unique (`{ id_personne: 'NO_EMAIL_10505' }`).
-* **Résultat mesuré (`PROFILE`) :**
-  * Temps d'exécution : **`100 ms`**
-  * Accès base (`DbHits`) : **`21 755`**
-  * Mémoire consommée : **`664 792 octets` (~`649 Kio`)**
-  * Résultats retournés : **`5` recommandations** (score = `2` usagers communs)
+| Critère | A · Oracle distribué seul | B · Oracle + MongoDB Zones + Neo4j (auto-hébergé) | C · Oracle + MongoDB Atlas + Neo4j AuraDB (cloud) |
+| :--- | :---: | :---: | :---: |
+| **Cohérence** | `++` (ACID natif, écart `0` sur vues globales) | `++` (ACID dans Oracle pour réservations ; `CP` par shard MongoDB) | `++` (identique à B) |
+| **Disponibilité** | `+` (Lille/Nantes autonomes si Lyon tombe, vue globale en erreur `ORA-04063`) | `++` (Replica Sets par shard + autonomie catalogue/recommandations) | `++` (SLA managé multi-AZ) |
+| **Latence (catalogue & reco)** | `−` (auto-jointures coûteuses sur `326 369` lignes) | `++` (`SINGLE_SHARD` + `IXSCAN` ; `6 ms` et `10 506 DbHits` dans Neo4j) | `+` (latence réseau WAN vers le cloud) |
+| **Volumétrie & extensibilité** | `+` (fragmentation manuelle par schéma) | `++` (ajout de shards/zones sur `63,19 MiB` et croissance future) | `++` (élasticité automatique) |
+| **Coût & dépendance** | `++` (un seul moteur déjà en place) | `+` (3 moteurs à administrer et synchroniser en interne) | `−−` (abonnements cloud + forte dépendance éditeur) |
+| **Sécurité (chiffrement repos/transit)** | `++` (VPD, audit unifié, TDE/TLS natifs) | `+` (RBAC, TLS et chiffrement disque à activer hors TP) | `++` (TLS et chiffrement au repos natifs, mais sous-traitants RGPD) |
 
 ---
 
-## 5. Sécurité et conformité RGPD
+## 4. Mesures
 
-* **Minimisation des données :** aucune donnée nominative directe (nom, prénom, e-mail, téléphone) n'a été chargée dans MongoDB ni dans Neo4j. Les deux moteurs manipulent uniquement des identifiants techniques (`id_membre`, `id_personne`) et des données d'activité (ateliers, catégories, dates, places).
-* **Point d'attention avant production :** l'environnement Docker local fonctionne sans authentification (avertissement MongoDB `Access control is not enabled`). En production, l'activation du contrôle d'accès (RBAC + TLS interne entre shards et `mongos`) et de l'authentification Neo4j est obligatoire.
-* **Droits des personnes :** en cas de demande de suppression (droit à l'effacement), la purge devra être propagée de façon coordonnée depuis la base de référence vers les collections MongoDB et le nœud `:Personne` correspondant dans Neo4j (ou par pseudonymisation irréversible de `id_personne`).
+- **Oracle distribué (`distribution/resultats_oracle_distribue.txt`) :** `01_fragmentation_vues.sql` répartit `61 224` ateliers et `353 660` inscriptions (`79 803` Lille, `113 316` Nantes, `160 541` Lyon) avec un écart de `0`. Dans `02_panne_et_reprise.sql`, la coupure de Lyon déclenche `ORA-04063` sur `CLUB.V_GLOBAL_INSCRIPTION`, Lille et Nantes restent disponibles, et `FILE_ATTENTE_INSCRIPTIONS` réconcilie l'écriture différée (`353 661` puis retour à `353 660`).
+- **MongoDB 8.0 (`nosql/mongodb/mesures_sortie.txt`) :** après Zone Sharding (`01b_zones_sharding.js`) et purge des orphelins (`cleanupOrphaned`), `mediatheques.inscriptions` (`353 660` docs, `63,19 MiB`) se répartit exactement comme Oracle (`22,56 %` / `32,04 %` / `45,39 %`). La requête `{ id_mediatheque: 4, id_atelier: 2 }` s'exécute en **`SINGLE_SHARD`** (`shard3-rs`, `IXSCAN`), tandis que `{ id_personne: 7058 }` déclenche un **`SHARD_MERGE`** sur les 3 shards (`COLLSCAN`).
+- **Neo4j 5.26 (`nosql/neo4j/resultats_neo4j.txt`) :** une recommandation globale non ancrée dépasse la limite mémoire (`dbms.memory.transaction.total.max threshold reached` à `715 MiB`). Avec l'index unique sur `id_personne: 7058`, `PROFILE` mesure **`NodeUniqueIndexSeek` (`2 DbHits`)**, **`10 506 DbHits` au total**, **`217 144 octets` (~`212 Kio`)** et **`6 ms` à chaud** (`122 ms` à froid) pour 5 recommandations.
 
 ---
 
-## 6. Points de vigilance et suites
+## 5. Décision
 
-1. **Coût de la double écriture / synchronisation :** définir un pipeline ETL rejouable (batch périodique ou flux d'événements) pour maintenir MongoDB et Neo4j cohérents avec Oracle.
-2. **Requêtes transversales MongoDB :** ajouter un index secondaire sur `id_membre` si l'historique multi-sites d'un usager devient une requête fréquente (tout en acceptant le `SHARD_MERGE`).
-3. **Autonomie Docker :** documenter et fournir un `docker-compose.yml` autonome pour Neo4j dans `nosql/neo4j/` afin de ne plus dépendre du dossier externe `bdd-kit`.
+Nous choisissons **l'option B (Oracle + MongoDB Zone Sharding + Neo4j auto-hébergé)** parce qu'Oracle protège l'intégrité transactionnelle lors des pics (`C4`, `C7`), MongoDB exploite la localité de plus de 92,7 % par site (`R10`) en `SINGLE_SHARD`, et Neo4j répond aux recommandations multi-sauts en quelques millisecondes sans exposer de données nominatives ni créer de dépendance cloud.
+
+---
+
+## 6. Conséquences et risques
+
+- **Facile :** routage local par site (`SINGLE_SHARD`), recherche catalogue multi-critères (`{ ville: 1, categorie: 1, debut: 1 }`), calcul de recommandations collaboratives en `6 ms` sans charger Oracle.
+- **Difficile :** maintenir la synchronisation Oracle → MongoDB/Neo4j (`export_from_oracle.sql`) et traiter les requêtes transversales multi-sites (`SHARD_MERGE` pour les `11 561` usagers `C6`).
+- **Risques et parades :**
+  - *Dérive entre Oracle et NoSQL :* parade par export différentiel planifié (ou CDC) et contrôles automatiques des totaux `C1`/`C3`.
+  - *Scan complet sur l'historique d'un usager multi-sites dans MongoDB :* parade par ajout d'un index secondaire local `{ id_personne: 1 }` sur chaque shard.
+  - *Sécurité locale désactivée en TP (`Access control is not enabled`, `NEO4J_AUTH: none`) :* activation obligatoire de RBAC, mTLS/keyFile et chiffrement au repos avant mise en production.
+- **Seuil de révision :** si la part des inscriptions multi-sites dépasse **25 %** (dégradant le bénéfice du Zone Sharding) ou si la volumétrie annuelle reste sous **100 000 inscriptions**, l'option A (Oracle seul) sera réévaluée pour réduire le coût d'exploitation.
+
+---
+
+## 7. Volet RGPD
+
+- **Données personnelles concernées :** identifiant technique pseudonymisé `id_personne`, ville/site de rattachement et historique d'ateliers réservés. Aucune donnée nominative directe (nom, prénom, e-mail, téléphone) n'est exportée hors d'Oracle.
+- **Minimisation (qui voit quoi) :** seul Oracle (accès restreint par rôles/vues) détient l'identité civile ; MongoDB et Neo4j ne manipulent que `id_personne` et les faits d'activité ; chaque site n'interroge que son fragment local par défaut.
+- **Durée de conservation et mécanisme :** conservation des inscriptions actives et de l'historique de recommandation pendant **3 ans après la dernière activité** (au-delà, purge annuelle automatisée dans Oracle et Neo4j, et index **TTL** MongoDB sur le champ date d'expiration des documents d'historique).
+- **Droit à l'effacement (copies, répliques et sauvegardes comprises) :** toute demande d'effacement déclenche une procédure coordonnée : suppression/anonymisation dans Oracle, `deleteMany({ id_personne })` dans MongoDB (propagé par oplog aux secondaires des Replica Sets avec `w: "majority"`), `MATCH (p:Personne {id_personne}) DETACH DELETE p` dans Neo4j, et purge des fichiers CSV d'export temporaires. Les sauvegardes chiffrées (snapshots) sont conservées **30 jours glissants** puis purgées automatiquement, ce délai figurant au registre des traitements.
+- **Localisation et transferts :** hébergement auto-géré sur les serveurs du réseau en France (Union européenne), aucun transfert hors UE ; chiffrement TLS en transit et chiffrement disque au repos exigés en production.
+
+---
+
+## 8. Liens
+
+Livrables `L6` (`distribution/`, `docs/L6_CAP_PACELC.md`, `nosql/mongodb/`), `L7` (`nosql/export_from_oracle.sql`, `nosql/neo4j/`), `JOURNAL.md` et `ADR-01` (décisions relationnelles `L1`–`L5`).
