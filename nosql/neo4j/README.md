@@ -10,7 +10,7 @@ Ce dossier contient les scripts Cypher et les résultats mesurés pour le moteur
 
 ## 2. Prérequis et mise en place des CSV
 
-Les données sources propres sont générées au préalable par `nosql/prepare_data.py` (règles métier `C1`–`C3` et minimisation RGPD : aucune donnée nominative directe).
+Les données sources propres sont exportées directement depuis la base Oracle de référence (`L2`) par `nosql/export_from_oracle.sql` (règles métier `C1`–`C3` validées et minimisation RGPD : aucune donnée nominative directe).
 
 ### Option A — Via le conteneur `bdd-kit` du cours (procédure utilisée)
 
@@ -53,4 +53,4 @@ docker compose --profile neo4j stop
   - `61 155` ateliers réservés
 - **Performance (`PROFILE` sur la recommandation collaborative)** :
   - La requête globale non filtrée atteignait le plafond mémoire (`dbms.memory.transaction.total.max threshold reached` : `715,0 MiB` / `716,8 MiB`).
-  - Après ancrage sur un usager cible via l'index unique (`{id_personne: 'NO_EMAIL_10505'}`) et placement de `PROFILE` en début de requête : **`100 ms`**, **`21 755 DbHits`**, **`664 792 octets` (~`649 Kio`)** pour `5` recommandations retournées.
+  - Après ancrage sur un usager cible via l'index unique (`{id_personne: 7058}`, opérateur `NodeUniqueIndexSeek` en `2 DbHits`) et placement de `PROFILE` en début de requête : **`6 ms` à chaud** (`122 ms` à froid), **`10 506 DbHits`**, **`217 144 octets` (~`212 Kio`)** pour `5` recommandations retournées.

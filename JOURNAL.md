@@ -29,3 +29,8 @@
   - Purge des documents orphelins sur `shard1-rs` apres migration des chunks (`orphanCleanupDelaySecs: 0` + `cleanupOrphaned`) pour ramener le total cluster a exactement `353 660`.
   - Alignement des champs dans `02_mesures_sharding.js` (`id_membre` -> `id_personne`, `places_restantes` -> `capacite`).
 - **Validation :** Repartition Zone Sharding conforme a Oracle `R8`/`R10` (Lille `79 803`, Nantes `113 316`, Lyon `160 541`), plans `SINGLE_SHARD` / `SHARD_MERGE` et recherche catalogue L7 sauvegardes dans `nosql/mongodb/mesures_sortie.txt`.
+
+### Neo4j (L7) — Rechargement du graphe depuis Oracle L2 et cloture de la branche l7-nosql
+- **Date :** 2026-12-24
+- **Action :** Copie des 4 CSV propres d'Oracle dans le volume `/donnees` de Neo4j et rechargement complet (`18 905` noeuds `:Personne`, `61 224` `:Atelier`, `4` `:Mediatheque`, `5` `:Categorie` et `326 369` relations `:A_RESERVE` confirmees `C3`). Retrait de l'ancien script `nosql/prepare_data.py` remplace par `nosql/export_from_oracle.sql` et mise a jour de `nosql/neo4j/README.md`.
+- **Validation :** Recommandations collaboratives et par categorie locale sur `id_personne = 7058` + plan `PROFILE` detaille (`NodeUniqueIndexSeek` en 2 DB Hits, `10 506` DB Hits au total, 6 ms a chaud) sauvegardes en UTF-8 dans `nosql/neo4j/resultats_neo4j.txt`.
