@@ -45,3 +45,55 @@ Problèmes rencontrés :
   → hint `MATERIALIZE` sur la sous-requête `frequente` (couples personne–site), calculée une seule fois : 37 s. Résultat vérifié par un second calcul, par comptage des sites distincts (R4 bis).
 
 Vérification : 4 médiathèques, 18 992 membres, 61 224 ateliers, 353 660 inscriptions valides et 357 rejetées (354 017 lignes). C1 à C9 identiques au calcul de référence fait à part sur les CSV ; captures en annexe du rapport.
+
+
+## L6 – Distribution (Reda)
+
+**20/12/2026**
+- Prototypage initial du cluster shardé MongoDB sur les 3 Replica Sets (`shard1-rs` Lille sur `27018`, `shard2-rs` Nantes sur `27019`, `shard3-rs` Lyon sur `27020`) pilotés par `mongos`.
+
+Problèmes rencontrés :
+- Volume initial (`90,97 MiB`) inférieur à la taille de chunk par défaut (`128 MiB`) : le sharding standard laissait 100 % des documents sur un seul shard
+  → activation du **Zone Sharding** par site (`nosql/mongodb/01b_zones_sharding.js`) sur la clé `{ id_mediatheque: 1, id_atelier: 1 }`.
+- Documents orphelins résiduels sur `shard2a` après migration des chunks (sans fausser le `countDocuments()` logique via `mongos` à `353 660`)
+  → purge manuelle via `cleanupOrphaned`.
+
+**22/12/2026 – 23/12/2026**
+- Alignement complet de la chaîne NoSQL sur la source de vérité Oracle (`L2`) et rechargement complet de MongoDB (`ateliers.csv` : `61 224` docs, `inscriptions_valides.csv` : `353 660` docs via `mongoimport --ignoreBlanks`).
+
+Décisions :
+- Abandon du prototype Python (`prepare_data.py`) au profit de `nosql/export_from_oracle.sql` pour garantir la stricte concordance avec Oracle (`C1 = 18 905`, `C2 = 357`, `353 660` inscriptions valides dont `C3 = 326 369` confirmées) et la minimisation RGPD (aucune donnée nominative exportée).
+
+Problèmes rencontrés :
+- Dossier `/scripts` du conteneur Oracle monté en lecture seule
+  → export des 5 CSV dans `/tmp/` puis récupération via `docker cp` vers `data_clean/oracle_export/`.
+- Orphelins sur `shard1-rs` après réimport et migration des chunks
+  → `orphanCleanupDelaySecs: 0` + `cleanupOrphaned`, stabilisant le volume à `353 660` documents (`63,19 MiB`, chunks `3 / 1 / 1`).
+- Anciens noms de champs dans `02_mesures_sharding.js` après passage à l'export Oracle
+  → alignement `id_membre` → `id_personne` et `places_restantes` → `capacite`.
+
+Vérification (`nosql/mongodb/mesures_sortie.txt`) : répartition identique à Oracle `R8`/`R10` (Lille `79 803` / `14,27 MiB`, Nantes `113 316` / `20,25 MiB`, Lyon `160 541` / `28,66 MiB`), plans `SINGLE_SHARD` (`IXSCAN`) et `SHARD_MERGE` (`COLLSCAN`) validés.
+
+**24/12/2026**
+- Oracle distribué (`distribution/`) : fragmentation horizontale sur 3 schémas (`SITE_LILLE`, `SITE_NANTES`, `SITE_LYON`), réplication de `MEDIATHEQUE` et `CATEGORIE`, vues globales `UNION ALL` au Siège (`CLUB`) et simulation de panne/reprise (`02_panne_et_reprise.sql`).
+- Rédaction de la synthèse CAP/PACELC (`docs/L6_CAP_PACELC.md`) et mise en conformité de `docs/ADR-02.md` sur le modèle en 8 rubriques.
+
+Erreurs et vérification (`distribution/resultats_oracle_distribue.txt`) :
+- Écart de `0` entre les vues globales `UNION ALL` et les tables de référence (`61 224` ateliers, `353 660` inscriptions).
+- Coupure d'accès à `SITE_LYON` → erreur attendue sur la vue fédérée : `ORA-04063: view "CLUB.V_GLOBAL_INSCRIPTION" has errors`, autonomie maintenue sur Lille (`79 803`) et Nantes (`113 316`).
+- Reprise : opération inter-sites (`999999`) mise en attente dans `FILE_ATTENTE_INSCRIPTIONS`, rejouée à la reconnexion (`353 661`, état `SYNCHRONISEE`), puis nettoyée pour restaurer `353 660`.
+
+## L7 – NoSQL (Reda)
+
+**20/12/2026**
+- Prototypage initial du graphe de recommandations collaboratives sous Neo4j (à partir du jeu prototype `prepare_data.py`).
+
+Erreur rencontrée :
+- `dbms.memory.transaction.total.max threshold reached` (plafond mémoire transactionnel de `716,8 MiB` atteint) lors de la traversée collaborative globale sur les 18 905 personnes
+  → ancrage de la requête sur un nœud `:Personne` unique via contrainte d'unicité (`'NO_EMAIL_10505'` sur ce prototype) et placement de `PROFILE` en tête de requête. Mesure intermédiaire : `100 ms`, `21 755 DbHits`, `664 792 octets` (~`649 Kio`).
+
+**23/12/2026 – 24/12/2026**
+- Validation de la recherche catalogue multi-critères sous MongoDB (`61 224` ateliers issus d'Oracle L2).
+- Rechargement complet du graphe Neo4j depuis les 4 CSV propres d'Oracle copiés dans `/donnees` (`01_load_neo4j.cypher`), suppression définitive de `nosql/prepare_data.py` et mise à jour de `nosql/neo4j/README.md`.
+
+Vérification (`nosql/neo4j/resultats_neo4j.txt`) : `4` `:Mediatheque`, `5` `:Categorie`, `18 905` `:Personne` (`C1`), `61 224` `:Atelier` et `326 369` relations `:A_RESERVE` confirmées (`C3`). Recommandations collaboratives et locales validées sur `id_personne = 7058` avec plan `PROFILE` : `NodeUniqueIndexSeek` (`2 DbHits`), `10 506 DbHits` au total, `217 144 octets` (~`212 Kio`) et `6 ms` à chaud.
