@@ -2,14 +2,12 @@
 
 Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 
-
-
 ## 1. Outils utilisés
 
 | Outil | Utilisé par | Livrables |
 |---|---|---|
 | Claude Code (Anthropic, modèle Claude Opus 5.5) | **[À COMPLÉTER]** | L1 |
-| **[À COMPLÉTER : autres outils, ou supprimer la ligne]** | | |
+| Gemini (Google) | Reda | L6, L7, L8 (ADR-02) |
 
 ## 2. Pour quoi faire
 
@@ -21,6 +19,10 @@ Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 | 20/12/2026 | L1 | Comparaison du schéma entité-association avec le script SQL |
 | 20/12/2026 | – | Rédaction de la première version de cette déclaration |
 | **[À COMPLÉTER]** | L1 | Rédaction des règles de gestion, du MCD et du script initial : préciser si une IA a été utilisée |
+| 20/12/2026 | L6, L7 | Aide au débogage sur mes scripts (dépassement mémoire Neo4j `dbms.memory.transaction.total.max` et purge des orphelins MongoDB `cleanupOrphaned`) |
+| 22/12/2026 | L6, L7 | Correction d'une erreur d'écriture dans mon script `nosql/export_from_oracle.sql` (`/scripts` monté en lecture seule dans le conteneur Oracle) |
+| 23/12/2026 | L6, L7 | Corrections mineures de noms de champs dans mes scripts `02_mesures_sharding.js` et `02_recommandations.cypher` après alignement sur Oracle L2 |
+| 24/12/2026 | L6, L8 | Relecture et corrections syntaxiques sur mes scripts `distribution/`, puis vérification de conformité de `docs/ADR-02.md` par rapport au modèle imposé |
 
 ## 3. Ce que nous avons gardé et corrigé
 
@@ -29,16 +31,34 @@ Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 | Supprimer les 4 lignes vides à l'intérieur des `CREATE TABLE` | Gardée | SQL*Plus interrompt la commande à la première ligne vide (`SP2-0734`, puis `ORA-00942`) |
 | Dans l'index `uq_membre_email_principal`, remplacer `email_normalise` par `LOWER(REPLACE(email, ' ', ''))` | Gardée | Oracle refuse une colonne virtuelle dans un index basé sur une fonction (`ORA-54034`) |
 | Ajouter un index unique pour n'autoriser qu'un seul siège (RG1) | **[À COMPLÉTER : gardée ou refusée]** | **[À COMPLÉTER]** |
+| Ancrer la requête collaborative Neo4j sur un nœud `:Personne` unique via l'index d'unicité | Gardée | Corrige le dépassement du plafond mémoire transactionnel (`716,8 MiB`) et ramène l'exécution à `6 ms` (`10 506 DbHits`) |
+| Corriger `id_membre` / `places_restantes` en `id_personne` / `capacite` dans `02_mesures_sharding.js` | Gardée | Alignement nécessaire après le rechargement des collections depuis l'export Oracle L2 |
+| Compléter `docs/ADR-02.md` (ordre des 8 rubriques, seuil de révision, sous-rubriques RGPD) | Gardée et adaptée | Mise en conformité avec le gabarit demandé tout en conservant nos propres mesures vérifiées |
 
 ## 4. Cas où l'IA s'est trompée
+
+### Cas 1 — Chargement L1 (Claude Code)
 
 **Contexte.** Le 20/12/2026, Claude a écrit un script d'essai pour charger les CSV dans le modèle du L1.
 
 **Erreur.** Pour convertir le rôle des médiathèques, il a utilisé `role LIKE 'si%'` afin de repérer le siège. Or « site » commence aussi par « si » : les quatre médiathèques ont été enregistrées comme `SIEGE`.
+
 **Détection.** L'erreur a été vue par l'IA elle-même, en relisant le contenu de la table `MEDIATHEQUE` affiché après le chargement : Lille, Nantes et Lyon y étaient notés `SIEGE`. Aucune contrainte ne l'avait signalée, car `SIEGE` est une valeur autorisée par `ck_mediatheque_role`.
 
 **Correction.** La condition a été corrigée et le chargement relancé : un siège (Paris) et trois sites. L'erreur ne concernait que le script d'essai, qui n'est pas dans le dépôt.
 
 **Ce que nous en retenons.** Un script qui s'exécute sans erreur peut quand même donner un résultat faux : il faut contrôler les données après chaque chargement.
 
-**[À COMPLÉTER : ajouter si possible une erreur détectée pour chaque personne du grp]**
+### Cas 2 — Répartition des données en sharding MongoDB (Gemini, Reda)
+
+**Contexte.** Le 20/12/2026, pour répartir la collection `mediatheques.inscriptions` sur les 3 shards (`Lille`, `Nantes`, `Lyon`), Gemini a suggéré une configuration de sharding standard sur la clé `{ id_mediatheque: 1, id_atelier: 1 }` sans définir de zones géographiques.
+
+**Erreur.** L'IA supposait que l'activation du sharding répartirait automatiquement les 353 660 documents sur les trois shards. Or, le volume total de la collection (`63,19 MiB` après alignement Oracle) est inférieur à la taille de chunk par défaut de MongoDB (`128 MiB`) : le balancer ne découpe pas la collection et laisse 100 % des données sur un seul shard.
+
+**Détection.** L'exécution de `db.inscriptions.getShardDistribution()` a montré que tous les documents restaient concentrés sur un seul shard, contredisant l'objectif de distribution par site.
+
+**Correction.** Ajout du script `nosql/mongodb/01b_zones_sharding.js` configurant explicitement le **Zone Sharding** par plage d'`id_mediatheque` (`2` → `shard1-rs`, `3` → `shard2-rs`, `4` → `shard3-rs`), puis purge des orphelins (`cleanupOrphaned`), obtenant la répartition exacte (`79 803` / `113 316` / `160 541` documents).
+
+**Ce que nous en retenons.** En bases distribuées, un mécanisme théoriquement actif (sharding) peut rester inopérant selon la volumétrie réelle ; seul le contrôle des métriques physiques du cluster valide la répartition.
+
+**[À COMPLÉTER : ajouter si possible une erreur détectée pour les autres membres du groupe]**
