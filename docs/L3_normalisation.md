@@ -62,7 +62,7 @@ On sort une table par dépendance transitive :
 
 - Les clés primaires sont posées après le remplissage : Oracle les refuserait si une dépendance était fausse.
 - Sans perte : la jointure des 5 tables redonne le fichier à plat (`MINUS` dans les deux sens : 0 et 0).
-- Volume : 10 609 800 valeurs à plat contre 3 136 362 après décomposition, soit 3,4 fois moins.
+- Volume : 10 609 800 valeurs à plat contre 3 136 362 après décomposition, soit 3,4 fois moins. Sur disque : 11 144 blocs à plat contre 2 791 pour les 5 tables, soit 4 fois moins.
 
 **Comparaison avec le L1.** On retrouve les tables du L1. Seule différence : `INSCRIPTION` du L1 contient `montant`, donc n'est pas en 3NF stricte (voir § 4).
 
@@ -76,7 +76,7 @@ On sort une table par dépendance transitive :
 - C'est le critère de distribution du L6 : la fragmentation Oracle fait cette jointure, et `export_from_oracle.sql` ajoute déjà `id_mediatheque` aux inscriptions pour la clé de sharding MongoDB.
 - Un atelier change rarement de site : la copie est lue souvent et modifiée presque jamais.
 
-**Coût :** environ 3 octets par ligne, soit à peu près 1 Mo, et une colonne de plus à renseigner à chaque insertion.
+**Coût :** avec le site et le montant, une ligne passe de 36 à 42 octets en moyenne et la table de 2 014 à 2 313 blocs (+ 15 %). Il y a aussi une colonne de plus à renseigner à chaque insertion.
 
 **Garantie de cohérence :** clé étrangère composite (`id_atelier`, `id_mediatheque`) vers ATELIER. Un site différent de celui de l'atelier est refusé (`ORA-02291`), sans trigger. Elle est `DEFERRABLE`, pour pouvoir déplacer un atelier et ses inscriptions dans une même transaction.
 
@@ -89,7 +89,7 @@ On sort une table par dépendance transitive :
 | Tables lues | 2 (jointure) | 1 |
 | Lignes des tables lues | 414 884 | 353 660 |
 | Résultat Lille / Nantes / Lyon | 799 072 / 1 138 560 / 1 631 584 | identique |
-| Blocs des tables lues (`user_tables`) | **[À COMPLÉTER]** | **[À COMPLÉTER]** |
-| Coût du plan (`DBMS_XPLAN`) | **[À COMPLÉTER]** | **[À COMPLÉTER]** |
+| Blocs des tables lues (`user_tables`) | 2 548 (2 014 + 534) | 2 313 (− 9 %) |
+| Coût estimé du plan (`DBMS_XPLAN`) | 1 234 | 637 (− 48 %) |
 
-Les deux dernières lignes se lisent à la fin de la sortie du script.
+Mesures du 25/12/2026 sur l'Oracle du kit (23.26.3). Le gain vient surtout de la jointure évitée : le nombre de blocs baisse peu, mais le coût estimé est presque divisé par deux.
