@@ -1,4 +1,3 @@
-@'
 -- L6 - Architecture Oracle distribuee (3 schemas de sites + 3 DATABASE LINK + vues globales)
 -- Execution initiale en tant que SYSTEM, puis bascule sur le Siege (CLUB)
 
@@ -112,4 +111,3 @@ SELECT (SELECT COUNT(*) FROM atelier)     - (SELECT COUNT(*) FROM v_global_ateli
 FROM dual;
 
 EXIT;
-'@ | Set-Content -Path distribution\01_fragmentation_vues.sql -Encoding UTF8

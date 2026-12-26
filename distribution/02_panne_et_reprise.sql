@@ -1,4 +1,3 @@
-@'
 -- L6 - Scenario de panne du site de Lyon (verrouillage du compte distant), autonomie locale et reprise
 
 SET ECHO ON
@@ -94,4 +93,3 @@ COMMIT;
 SELECT COUNT(*) AS total_final_restaure FROM v_global_inscription;
 
 EXIT;
-'@ | Set-Content -Path distribution\02_panne_et_reprise.sql -Encoding UTF8

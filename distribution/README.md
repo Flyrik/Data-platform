@@ -1,4 +1,3 @@
-@'
 # L6 — Architecture Oracle distribuée (Fragmentation, Vues globales, Panne & Reprise)
 
 ## Modèle de distribution retenu
@@ -15,3 +14,4 @@ Dans `FREEPDB1`, les 3 sites opérationnels sont isolés dans des schémas auton
 ```powershell
 Get-Content distribution\01_fragmentation_vues.sql -Raw | docker exec -i oracle-bdd sqlplus system/oracle@//localhost:1521/FREEPDB1
 Get-Content distribution\02_panne_et_reprise.sql   -Raw | docker exec -i oracle-bdd sqlplus system/oracle@//localhost:1521/FREEPDB1
+```
