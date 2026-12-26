@@ -47,6 +47,23 @@ Problèmes rencontrés :
 Vérification : 4 médiathèques, 18 992 membres, 61 224 ateliers, 353 660 inscriptions valides et 357 rejetées (354 017 lignes). C1 à C9 identiques au calcul de référence fait à part sur les CSV ; captures en annexe du rapport.
 
 
+## L3 – Normalisation
+
+**25/12/2026**
+- Fichier des opérations à plat, dépendances fonctionnelles, décomposition et dénormalisation dans `sql/04b_L3_normalisation.sql`, expliqués dans `docs/L3_normalisation.md`.
+
+Décisions :
+- Tout est créé dans des tables `L3_*` : les tables du L1 ne sont pas modifiées.
+- `montant` retiré de l'inscription en 3NF stricte, car il se déduit de `nb_places` et du prix de l'atelier.
+- Les 87 doublons de membres sont gardés, comme au L1 : c'est un écart assumé à la 3NF stricte.
+- Dénormalisation : le site de l'atelier est recopié sur l'inscription, avec une clé étrangère composite pour qu'il ne puisse pas diverger.
+
+Erreur, en chargeant les données sur un Oracle du kit encore vide :
+- `ORA-06564: Object DIR_CSV does not exist or is not accessible to the user.` au lancement de `02_L2_chargement.sql`
+  → le DIRECTORY `dir_csv` n'avait pas encore été créé avec `system`. CSV copiés dans le conteneur par `docker cp` sous `/tmp/Data`, puis `CREATE OR REPLACE DIRECTORY dir_csv AS '/tmp/Data'` et `GRANT READ ON DIRECTORY dir_csv TO club`. Chargement relancé sans erreur (353 660 inscriptions, 357 rejets).
+
+Vérification : script L3 exécuté sans erreur. Écart 0 sur les dépendances retenues, 0 ligne perdue et 0 en trop après recomposition, C5 identique avant et après dénormalisation. Coût estimé du plan : 1 234 en 3NF, 637 dénormalisé.
+
 ## L6 – Distribution (Reda)
 
 **20/12/2026**
