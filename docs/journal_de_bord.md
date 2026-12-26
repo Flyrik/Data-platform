@@ -83,6 +83,13 @@ Erreurs et vérification (`distribution/resultats_oracle_distribue.txt`) :
 - Coupure d'accès à `SITE_LYON` → erreur attendue sur la vue fédérée : `ORA-04063: view "CLUB.V_GLOBAL_INSCRIPTION" has errors`, autonomie maintenue sur Lille (`79 803`) et Nantes (`113 316`).
 - Reprise : opération inter-sites (`999999`) mise en attente dans `FILE_ATTENTE_INSCRIPTIONS`, rejouée à la reconnexion (`353 661`, état `SYNCHRONISEE`), puis nettoyée pour restaurer `353 660`.
 
+**26/12/2026**
+- Mise à jour de `distribution/01_fragmentation_vues.sql` et `02_panne_et_reprise.sql` suite à la relecture croisée sur un conteneur Oracle neuf.
+
+Modifications et vérification (`distribution/resultats_oracle_distribue.txt`) :
+- Remplacement des accès directs inter-schémas par 3 `DATABASE LINK` explicites côté `CLUB` (`lien_lille`, `lien_nantes`, `lien_lyon`) utilisés dans `V_GLOBAL_ATELIER` et `V_GLOBAL_INSCRIPTION` (écart toujours égal à `0` sur `61 224` ateliers et `353 660` inscriptions).
+- Simulation de la panne de Lyon par verrouillage du compte distant (`ALTER USER site_lyon ACCOUNT LOCK`) au lieu d'un `REVOKE` : la vue globale échoue avec `ORA-28000: The account is locked; login denied.` via `@lien_lyon`, Lille (`79 803`) et Nantes (`113 316`) restent accessibles, et la reprise (`ACCOUNT UNLOCK`) rejoue la file d'attente (`353 661` → `353 660`).
+
 ## L7 – NoSQL (Reda)
 
 **20/12/2026**

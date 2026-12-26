@@ -1,5 +1,5 @@
 @'
--- L6 - Scenario de panne du site de Lyon, autonomie locale et reprise transactionnelle
+-- L6 - Scenario de panne du site de Lyon (verrouillage du compte distant), autonomie locale et reprise
 
 SET ECHO ON
 SET FEEDBACK ON
@@ -28,12 +28,11 @@ CREATE TABLE club.file_attente_inscriptions (
 );
 
 -- ============================================================================
--- PHASE 1 : SIMULATION DE PANNE DU SITE LYON (coupure d'acces depuis le Siege)
+-- PHASE 1 : SIMULATION DE PANNE DU SITE LYON (verrouillage du compte distant)
 -- ============================================================================
-REVOKE SELECT, INSERT, UPDATE, DELETE ON site_lyon.atelier     FROM club;
-REVOKE SELECT, INSERT, UPDATE, DELETE ON site_lyon.inscription FROM club;
+ALTER USER site_lyon ACCOUNT LOCK;
 
--- 1a. Interrogation de la vue globale -> echec explicite (comportement CP)
+-- 1a. Interrogation de la vue globale via @lien_lyon -> echec attendu (ORA-28000 / ORA-02063)
 DECLARE
   v_total NUMBER;
 BEGIN
@@ -41,14 +40,14 @@ BEGIN
   DBMS_OUTPUT.PUT_LINE('Total global : ' || v_total);
 EXCEPTION
   WHEN OTHERS THEN
-    DBMS_OUTPUT.PUT_LINE('>>> ECHEC ATTENDU SUR VUE GLOBALE (Lyon injoignable) : ' || SQLERRM);
+    DBMS_OUTPUT.PUT_LINE('>>> ECHEC ATTENDU SUR VUE GLOBALE (Lyon injoignable via @lien_lyon) : ' || SQLERRM);
 END;
 /
 
--- 1b. Autonomie locale preservee : Lille et Nantes continuent de fonctionner
-SELECT 'LILLE_DISPONIBLE'  AS statut_noeud, COUNT(*) AS nb_inscriptions FROM site_lille.inscription
+-- 1b. Autonomie locale preservee : Lille et Nantes repondent via @lien_lille et @lien_nantes
+SELECT 'LILLE_DISPONIBLE'  AS statut_noeud, COUNT(*) AS nb_inscriptions FROM club.v_site_lille_inscription
 UNION ALL
-SELECT 'NANTES_DISPONIBLE' AS statut_noeud, COUNT(*) AS nb_inscriptions FROM site_nantes.inscription;
+SELECT 'NANTES_DISPONIBLE' AS statut_noeud, COUNT(*) AS nb_inscriptions FROM club.v_site_nantes_inscription;
 
 -- 1c. Demande inter-sites vers Lyon (atelier 2) mise en file d'attente au Siege
 INSERT INTO club.file_attente_inscriptions (
@@ -62,39 +61,37 @@ SELECT id_attente, site_cible, id_inscription, id_membre, id_atelier, etat_sync
 FROM club.file_attente_inscriptions;
 
 -- ============================================================================
--- PHASE 2 : REPRISE DU SITE LYON ET RECONCILIATION TRANSACTIONNELLE
+-- PHASE 2 : REPRISE DU SITE LYON ET RECONCILIATION VIA @lien_lyon
 -- ============================================================================
-GRANT SELECT, INSERT, UPDATE, DELETE ON site_lyon.atelier     TO club;
-GRANT SELECT, INSERT, UPDATE, DELETE ON site_lyon.inscription TO club;
+ALTER USER site_lyon ACCOUNT UNLOCK;
 
-ALTER VIEW club.v_global_atelier     COMPILE;
-ALTER VIEW club.v_global_inscription COMPILE;
+CONNECT club/club@//localhost:1521/FREEPDB1
 
-INSERT INTO site_lyon.inscription (
+INSERT INTO inscription@lien_lyon (
   id_inscription, id_membre, id_atelier, date_inscription, nb_places, montant, statut, id_groupe
 )
 SELECT id_inscription, id_membre, id_atelier, date_inscription, nb_places, montant, statut, NULL
-FROM club.file_attente_inscriptions
+FROM file_attente_inscriptions
 WHERE site_cible = 'LYON' AND etat_sync = 'EN_ATTENTE';
 
-UPDATE club.file_attente_inscriptions
+UPDATE file_attente_inscriptions
 SET etat_sync = 'SYNCHRONISEE'
 WHERE site_cible = 'LYON' AND etat_sync = 'EN_ATTENTE';
 COMMIT;
 
 -- Verification apres reprise : 353 661 lignes (353 660 + 1 rattrapee sur Lyon)
 SELECT noeud_source, COUNT(*) AS nb_apres_reprise
-FROM club.v_global_inscription
+FROM v_global_inscription
 GROUP BY ROLLUP(noeud_source);
 
 SELECT id_attente, site_cible, id_inscription, etat_sync
-FROM club.file_attente_inscriptions;
+FROM file_attente_inscriptions;
 
 -- Nettoyage de l'inscription de test pour restaurer l'etat nominal (353 660)
-DELETE FROM site_lyon.inscription WHERE id_inscription = 999999;
+DELETE FROM inscription@lien_lyon WHERE id_inscription = 999999;
 COMMIT;
 
-SELECT COUNT(*) AS total_final_restaure FROM club.v_global_inscription;
+SELECT COUNT(*) AS total_final_restaure FROM v_global_inscription;
 
 EXIT;
 '@ | Set-Content -Path distribution\02_panne_et_reprise.sql -Encoding UTF8

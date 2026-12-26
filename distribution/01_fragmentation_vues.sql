@@ -1,6 +1,6 @@
 @'
--- L6 - Architecture Oracle distribuee (simulation multi-sites dans FREEPDB1)
--- Execution en tant que SYSTEM : 3 schemas autonomes (Lille, Nantes, Lyon) + federateur (CLUB)
+-- L6 - Architecture Oracle distribuee (3 schemas de sites + 3 DATABASE LINK + vues globales)
+-- Execution initiale en tant que SYSTEM, puis bascule sur le Siege (CLUB)
 
 SET ECHO ON
 SET FEEDBACK ON
@@ -20,6 +20,7 @@ CREATE USER site_nantes IDENTIFIED BY site_pwd QUOTA UNLIMITED ON USERS;
 CREATE USER site_lyon   IDENTIFIED BY site_pwd QUOTA UNLIMITED ON USERS;
 
 GRANT CONNECT, RESOURCE TO site_lille, site_nantes, site_lyon;
+GRANT CREATE DATABASE LINK, CREATE VIEW TO club;
 
 -- 2. Replication des tables de reference (MEDIATHEQUE, CATEGORIE) sur les 3 sites
 CREATE TABLE site_lille.mediatheque  AS SELECT * FROM club.mediatheque;
@@ -57,40 +58,57 @@ ALTER TABLE site_lille.inscription  ADD CONSTRAINT pk_ins_lille  PRIMARY KEY (id
 ALTER TABLE site_nantes.inscription ADD CONSTRAINT pk_ins_nantes PRIMARY KEY (id_inscription);
 ALTER TABLE site_lyon.inscription   ADD CONSTRAINT pk_ins_lyon   PRIMARY KEY (id_inscription);
 
--- 5. Droits accordes au noeud federateur du Siege (CLUB)
-GRANT SELECT, INSERT, UPDATE, DELETE ON site_lille.atelier      TO club;
-GRANT SELECT, INSERT, UPDATE, DELETE ON site_nantes.atelier     TO club;
-GRANT SELECT, INSERT, UPDATE, DELETE ON site_lyon.atelier       TO club;
-GRANT SELECT, INSERT, UPDATE, DELETE ON site_lille.inscription  TO club;
-GRANT SELECT, INSERT, UPDATE, DELETE ON site_nantes.inscription TO club;
-GRANT SELECT, INSERT, UPDATE, DELETE ON site_lyon.inscription   TO club;
+-- 5. Connexion au Siege (CLUB) et creation des 3 DATABASE LINK vers les sites
+CONNECT club/club@//localhost:1521/FREEPDB1
 
--- 6. Vues globales de reconstruction au Siege (CLUB)
-CREATE OR REPLACE VIEW club.v_global_atelier AS
-SELECT 'LILLE'  AS noeud_source, a.* FROM site_lille.atelier  a
-UNION ALL
-SELECT 'NANTES' AS noeud_source, a.* FROM site_nantes.atelier a
-UNION ALL
-SELECT 'LYON'   AS noeud_source, a.* FROM site_lyon.atelier   a;
+BEGIN
+  FOR l IN (SELECT db_link FROM user_db_links WHERE db_link LIKE 'LIEN_%') LOOP
+    EXECUTE IMMEDIATE 'DROP DATABASE LINK "' || l.db_link || '"';
+  END LOOP;
+END;
+/
 
-CREATE OR REPLACE VIEW club.v_global_inscription AS
-SELECT 'LILLE'  AS noeud_source, i.* FROM site_lille.inscription  i
+CREATE DATABASE LINK lien_lille
+  CONNECT TO site_lille IDENTIFIED BY site_pwd
+  USING 'localhost:1521/FREEPDB1';
+
+CREATE DATABASE LINK lien_nantes
+  CONNECT TO site_nantes IDENTIFIED BY site_pwd
+  USING 'localhost:1521/FREEPDB1';
+
+CREATE DATABASE LINK lien_lyon
+  CONNECT TO site_lyon IDENTIFIED BY site_pwd
+  USING 'localhost:1521/FREEPDB1';
+
+-- 6. Vues par site et vues globales de reconstruction au Siege via les DATABASE LINK
+CREATE OR REPLACE VIEW v_site_lille_inscription  AS SELECT * FROM inscription@lien_lille;
+CREATE OR REPLACE VIEW v_site_nantes_inscription AS SELECT * FROM inscription@lien_nantes;
+
+CREATE OR REPLACE VIEW v_global_atelier AS
+SELECT 'LILLE'  AS noeud_source, a.* FROM atelier@lien_lille  a
 UNION ALL
-SELECT 'NANTES' AS noeud_source, i.* FROM site_nantes.inscription i
+SELECT 'NANTES' AS noeud_source, a.* FROM atelier@lien_nantes a
 UNION ALL
-SELECT 'LYON'   AS noeud_source, i.* FROM site_lyon.inscription   i;
+SELECT 'LYON'   AS noeud_source, a.* FROM atelier@lien_lyon   a;
+
+CREATE OR REPLACE VIEW v_global_inscription AS
+SELECT 'LILLE'  AS noeud_source, i.* FROM inscription@lien_lille  i
+UNION ALL
+SELECT 'NANTES' AS noeud_source, i.* FROM inscription@lien_nantes i
+UNION ALL
+SELECT 'LYON'   AS noeud_source, i.* FROM inscription@lien_lyon   i;
 
 -- 7. Verification de completude, reconstruction et disjonction
 SELECT noeud_source, COUNT(*) AS nb_ateliers
-FROM club.v_global_atelier
+FROM v_global_atelier
 GROUP BY ROLLUP(noeud_source);
 
 SELECT noeud_source, COUNT(*) AS nb_inscriptions, SUM(montant) AS ca_brut
-FROM club.v_global_inscription
+FROM v_global_inscription
 GROUP BY ROLLUP(noeud_source);
 
-SELECT (SELECT COUNT(*) FROM club.atelier)     - (SELECT COUNT(*) FROM club.v_global_atelier)     AS ecart_ateliers,
-       (SELECT COUNT(*) FROM club.inscription) - (SELECT COUNT(*) FROM club.v_global_inscription) AS ecart_inscriptions
+SELECT (SELECT COUNT(*) FROM atelier)     - (SELECT COUNT(*) FROM v_global_atelier)     AS ecart_ateliers,
+       (SELECT COUNT(*) FROM inscription) - (SELECT COUNT(*) FROM v_global_inscription) AS ecart_inscriptions
 FROM dual;
 
 EXIT;

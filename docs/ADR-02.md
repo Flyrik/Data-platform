@@ -6,7 +6,7 @@
 **1. Contexte.** Le réseau compte 4 sites (Siège à Paris, Lille, Nantes, Lyon) sur un socle Oracle (`L2`) de **18 905 personnes** (`C1`), **61 224 ateliers** (`13 665` Lille, `19 592` Nantes, `27 967` Lyon) et **353 660 inscriptions valides** (`357` rejets `C2`, `326 369` confirmées `C3`). Trois contraintes structurent l'architecture : un pic de **15 524 opérations le 08/06/2026** (`C4`/`R9`) avec **26 ateliers sur-réservés** (`C7`), une localité > **92,7 %** (`R10` : `92,7 %` Lille, `93,4 %` Nantes, `94,3 %` Lyon) malgré **11 561 usagers** (`C6`) et **1 937 groupes** (`C8`) multi-sites, et des recommandations collaboratives multi-sauts. **Contrainte imposée :** les données nominatives (nom, prénom, e-mail, téléphone) ne quittent jamais Oracle et chaque site conserve son autonomie opérationnelle.
 
 **2. Options envisagées.**
-- **A · Oracle distribué seul :** 3 schémas par site (`SITE_LILLE`, `SITE_NANTES`, `SITE_LYON`), vues `UNION ALL` et vues matérialisées (recommandations par auto-jointures SQL).
+- **A · Oracle distribué seul :** 3 schémas par site (`SITE_LILLE`, `SITE_NANTES`, `SITE_LYON`), 3 `DATABASE LINK` (`lien_lille`, `lien_nantes`, `lien_lyon`), vues `UNION ALL` et vues matérialisées (recommandations par auto-jointures SQL).
 - **B · Polyglotte auto-hébergé (Oracle + MongoDB Zone Sharding + Neo4j) :** Oracle pour l'ACID et les identités ; MongoDB 8.0 pour le catalogue et les inscriptions shardées par site (`{ id_mediatheque: 1, id_atelier: 1 }`) ; Neo4j 5.26 pour les recommandations sur `id_personne` pseudonymisé.
 - **C · Polyglotte cloud managé (Oracle + MongoDB Atlas + Neo4j AuraDB) :** séparation identique à B sur services managés en région UE (coût récurrent et dépendance fournisseur).
 
@@ -15,14 +15,14 @@
 | Critère | A · Oracle seul | B · Oracle + MongoDB Zones + Neo4j | C · Oracle + Atlas + AuraDB |
 | :--- | :--- | :--- | :--- |
 | **Cohérence** | `++` (ACID, écart `0`) | `++` (ACID Oracle ; `CP` par shard) | `++` (identique à B) |
-| **Disponibilité** | `+` (Lille/Nantes actifs si Lyon tombe, `ORA-04063` global) | `++` (Replica Sets par shard + autonomie NoSQL) | `++` (SLA multi-AZ) |
+| **Disponibilité** | `+` (Lille/Nantes actifs si Lyon tombe, `ORA-28000` global) | `++` (Replica Sets par shard + autonomie NoSQL) | `++` (SLA multi-AZ) |
 | **Latence (catalogue/reco)** | `−` (auto-jointures sur `326 369` lignes) | `++` (`SINGLE_SHARD`/`IXSCAN` ; `6 ms` et `10 506 DbHits` Neo4j) | `+` (latence WAN cloud) |
 | **Volumétrie** | `+` (fragmentation manuelle) | `++` (extensible par zones sur `63,19 MiB`) | `++` (élasticité auto) |
 | **Coût & dépendance** | `++` (1 moteur existant) | `+` (3 moteurs internes à synchroniser) | `−−` (abonnements + verrou éditeur) |
 | **Sécurité (repos/transit)** | `++` (VPD, audit, TDE/TLS) | `+` (RBAC, TLS, chiffrement disque à activer hors TP) | `++` (natif, mais sous-traitants RGPD) |
 
 **4. Mesures.**
-- **Oracle distribué (`distribution/resultats_oracle_distribue.txt`) :** `01_fragmentation_vues.sql` répartit `61 224` ateliers et `353 660` inscriptions (`79 803` Lille, `113 316` Nantes, `160 541` Lyon, écart `0`). Dans `02_panne_et_reprise.sql`, la coupure de Lyon lève `ORA-04063` sur `V_GLOBAL_INSCRIPTION`, Lille/Nantes restent autonomes et `FILE_ATTENTE_INSCRIPTIONS` réconcilie l'écriture (`353 661` → `353 660`).
+- **Oracle distribué (`distribution/resultats_oracle_distribue.txt`) :** `01_fragmentation_vues.sql` répartit `61 224` ateliers et `353 660` inscriptions (`79 803` Lille, `113 316` Nantes, `160 541` Lyon, écart `0` via les 3 `DATABASE LINK`). Dans `02_panne_et_reprise.sql`, le verrouillage de `SITE_LYON` (`ACCOUNT LOCK`) lève `ORA-28000` via `@lien_lyon` sur `V_GLOBAL_INSCRIPTION`, Lille/Nantes restent autonomes et `FILE_ATTENTE_INSCRIPTIONS` réconcilie l'écriture (`353 661` → `353 660`).
 - **MongoDB 8.0 (`nosql/mongodb/mesures_sortie.txt`) :** après Zone Sharding (`01b_zones_sharding.js`) et `cleanupOrphaned`, les `353 660` docs (`63,19 MiB`) suivent exactement Oracle (`22,56 %` / `32,04 %` / `45,39 %`). `{ id_mediatheque: 4, id_atelier: 2 }` passe en `SINGLE_SHARD` (`IXSCAN`) ; `{ id_personne: 7058 }` en `SHARD_MERGE` (`COLLSCAN`).
 - **Neo4j 5.26 (`nosql/neo4j/resultats_neo4j.txt`) :** la requête globale échoue à `715 MiB` (`dbms.memory.transaction.total.max`). Ancrée sur `id_personne: 7058`, `PROFILE` mesure `NodeUniqueIndexSeek` (`2 DbHits`), `10 506 DbHits` au total, `212 Kio` et `6 ms` à chaud (`122 ms` à froid).
 
