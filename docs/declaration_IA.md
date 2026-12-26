@@ -20,7 +20,7 @@ Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 | 20/12/2026 | – | Rédaction de la première version de cette déclaration |
 | 20/12/2026 | L1 | Rédaction des règles de gestion, du schéma relationnel et de la première version du script de création ; retouches du MCD (ajout de `id_inscription` à S'INSCRIRE, fond blanc) |
 | 21/12/2026 – 26/12/2026 | L2 | Écriture de l'étape 3 (remplissage des tables) de `sql/02_L2_chargement.sql`, relecture des scripts, vérification de C1 à C9 et de R1 à R10 par un recalcul séparé à partir des CSV, rédaction du journal de bord L2 |
-| 21/12/2026 – 26/12/2026 | Rapport, README | Rédaction des textes L1 et L2 du rapport, mise en page et légendes des captures, rédaction du README |
+| 21/12/2026 – 26/12/2026 | Rapport, README | Aide à l'écriture du README & Rapport|
 | 20/12/2026 | L6, L7 | Aide au débogage sur mes scripts (dépassement mémoire Neo4j `dbms.memory.transaction.total.max` et purge des orphelins MongoDB `cleanupOrphaned`) |
 | 22/12/2026 | L6, L7 | Correction d'une erreur d'écriture dans mon script `nosql/export_from_oracle.sql` (`/scripts` monté en lecture seule dans le conteneur Oracle) |
 | 23/12/2026 | L6, L7 | Corrections mineures de noms de champs dans mes scripts `02_mesures_sharding.js` et `02_recommandations.cypher` après alignement sur Oracle L2 |
