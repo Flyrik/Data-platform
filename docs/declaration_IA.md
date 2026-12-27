@@ -8,6 +8,7 @@ Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 |---|---|---|
 | Claude (Anthropic)| Florian | L1, L2, rapport |
 | Gemini (Google) | Reda | L6, L7, L8 (ADR-02) |
+| Claude (Anthropic) | Valery | L3 |
 | Claude (Anthropic) | Younes | L4, L5, L8 (ADR-01) |
 
 ## 2. Pour quoi faire
@@ -26,6 +27,9 @@ Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 | 22/12/2026 | L6, L7 | Correction d'une erreur d'écriture dans mon script `nosql/export_from_oracle.sql` (`/scripts` monté en lecture seule dans le conteneur Oracle) |
 | 23/12/2026 | L6, L7 | Corrections mineures de noms de champs dans mes scripts `02_mesures_sharding.js` et `02_recommandations.cypher` après alignement sur Oracle L2 |
 | 24/12/2026 | L6, L8 | Relecture et corrections syntaxiques sur mes scripts `distribution/`, puis vérification de conformité de `docs/ADR-02.md` par rapport au modèle imposé |
+| 25/12/2026 | L3 | Rédaction du script `sql/04b_L3_normalisation.sql` 
+| 25/12/2026 | L3 | report des mesures (coût des plans) et rédaction du journal de bord L3 |
+| 25/12/2026 | L3 | Aide à la Rédaction de la sortie Oracle |
 | 25/12/2026 – 27/12/2026 | L4, L5 | Première version du code (triggers, package tout ou rien, optimisation, sécurité), puis vérification et correction sur notre base |
 | 26/12/2026 | L8 (ADR-01) | Rédaction de l'ADR-01 à partir de nos mesures |
 
@@ -39,6 +43,7 @@ Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 | Ancrer la requête collaborative Neo4j sur un nœud `:Personne` unique via l'index d'unicité | Gardée | Corrige le dépassement du plafond mémoire transactionnel (`716,8 MiB`) et ramène l'exécution à `6 ms` (`10 506 DbHits`) |
 | Corriger `id_membre` / `places_restantes` en `id_personne` / `capacite` dans `02_mesures_sharding.js` | Gardée | Alignement nécessaire après le rechargement des collections depuis l'export Oracle L2 |
 | Compléter `docs/ADR-02.md` (ordre des 8 rubriques, seuil de révision, sous-rubriques RGPD) | Gardée et adaptée | Mise en conformité avec le gabarit demandé tout en conservant nos propres mesures vérifiées |
+| Recopier `id_mediatheque` sur l'inscription, avec une clé étrangère composite (L3) | Gardée | Évite une jointure pour le chiffre d'affaires par site : coût estimé de 1 234 à 637 sur notre Oracle |
 | Noms de tables au pluriel dans les scripts L4/L5 | Corrigée | Notre schéma est au singulier ; échec de compilation (`ORA-00942`) |
 | Rôle `lecteur_stats` créé par `club` | Corrigée | `club` n'a pas `CREATE ROLE` (`ORA-01031`) ; rôle créé par `system` |
 
