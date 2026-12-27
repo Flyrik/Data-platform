@@ -1,5 +1,3 @@
-create role lecteur_stats;
-
 create or replace view v_inscription_anon as
 select i.id_inscription,
        a.id_mediatheque,
