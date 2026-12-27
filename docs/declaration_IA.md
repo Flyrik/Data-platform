@@ -77,5 +77,3 @@ Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 **Détection.** Au lancement dans SQL Developer, échec de compilation et `ORA-00942: table or view does not exist`.
 
 **Correction.** Les noms ont été alignés sur le schéma réel et les scripts relancés sans erreur.
-
-**[À COMPLÉTER : ajouter si possible une erreur détectée pour les autres membres du groupe]**
