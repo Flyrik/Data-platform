@@ -28,7 +28,9 @@ Un membre peut s'inscrire en une seule action à plusieurs ateliers répartis su
 | :--- | :---: | :---: | :---: |
 | **Atomicité tout ou rien** | `++` (transaction ACID native) | `−` (dépend du code applicatif) | `++` (2PC) |
 | **Anti-surréservation en concurrence** | `++` (`FOR UPDATE`, refus `ORA-20011`) | `−−` (`10` places prises sur `5` mesurées) | `+` (coûteux à coordonner) |
+| **Disponibilité** | `+` (dépend d'une seule base) | `+` (dépend de la base et du backend) | `−−` (un site en panne bloque tout le groupe) |
 | **Latence** | `+` (un aller-retour en base) | `+` | `−` (coordination inter-schémas) |
+| **Volumétrie** | `++` (tout dans la base ; pic à tenir : `15 524` opérations, `C4`) | `+` (plus d'allers-retours) | `−` (coordination à chaque groupe) |
 | **Simplicité et coût** | `+` (déjà en base, un seul moteur) | `+` | `−−` (fragile à maintenir) |
 | **Sécurité** | `++` (exécuté sous le compte applicatif) | `+` | `+` |
 
@@ -64,7 +66,7 @@ Nous choisissons **l'option A (package PL/SQL)** parce que la transaction Oracle
 
 - **Données personnelles concernées :** `id_membre`, atelier, nombre de places, montant et date de l'inscription. Le package n'écrit que des identifiants, aucune donnée nominative directe (nom, prénom, e-mail, téléphone).
 - **Minimisation (qui voit quoi) :** les agents consultent les inscriptions via la vue de restriction `V_INSCRIPTION_ANON` (sans nom ni e-mail) ; le compte de test `agent_stats`, porteur du seul rôle `lecteur_stats`, voit l'e-mail et le téléphone masqués (`V_MEMBRE_MASQUE`) mais se voit refuser la table `MEMBRE` en clair (`ORA-00942`).
-- **Durée de conservation et mécanisme :** les inscriptions et le journal d'audit suivent la durée fixée au registre des traitements ; le package ne crée pas d'autre donnée que l'inscription et sa ligne d'audit.
+- **Durée de conservation et mécanisme :** 3 ans après la dernière activité du membre, comme dans l'`ADR-02`, puis purge annuelle des inscriptions et du journal d'audit ; le package ne crée pas d'autre donnée que l'inscription et sa ligne d'audit.
 - **Droit à l'effacement (copies, répliques et sauvegardes comprises) :** supprimer une inscription ajoute une ligne `DELETE` au `JOURNAL_AUDIT` et conserve les lignes précédentes. Ces lignes ne contiennent ni nom ni `id_membre`, seulement l'identifiant de l'inscription, son statut, son nombre de places, le compte Oracle et la date de l'action. Leur purge, comme celle des sauvegardes chiffrées, est à faire séparément selon le délai du registre.
 - **Localisation et transferts :** tout reste dans la base Oracle du réseau (siège et sites) en France (Union européenne), aucun transfert hors UE ; chiffrement TLS en transit et chiffrement au repos exigés en production.
 
