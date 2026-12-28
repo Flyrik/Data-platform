@@ -6,7 +6,7 @@ Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 
 | Outil | Utilisé par | Livrables |
 |---|---|---|
-| Claude (Anthropic)| Florian | L1, L2, rapport |
+| Claude (Anthropic)| Florian | L1, L2, bonus, rapport |
 | Gemini (Google) | Reda | L6, L7, L8 (ADR-02) |
 | Claude (Anthropic) | Valery | L3 |
 | Claude (Anthropic) | Younes | L4, L5, L8 (ADR-01) |
@@ -32,6 +32,7 @@ Projet Data Storage Systems – groupe 01, Réseau de médiathèques.
 | 25/12/2026 | L3 | Aide à la Rédaction de la sortie Oracle |
 | 25/12/2026 – 27/12/2026 | L4, L5 | Première version du code (triggers, package tout ou rien, optimisation, sécurité), puis vérification et correction sur notre base |
 | 26/12/2026 | L8 (ADR-01) | Rédaction de l'ADR-01 à partir de nos mesures |
+| 28/12/2026 | Bonus | Écriture et test du script `sql/12_bonus_objet.sql` (type objet, héritage, méthode) |
 
 ## 3. Ce que nous avons gardé et corrigé
 

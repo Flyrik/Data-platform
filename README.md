@@ -44,6 +44,7 @@ Avant de lancer les scripts, copier le dossier `Data/` de ce dépôt dans `1-ora
 | 15 | `sql/11_L5_securite_agent.sql` | `agent_stats` | Preuve : le compte voit les données masquées mais pas la table `MEMBRE` en clair (`ORA-00942`). |
 | 16 | `distribution/01_fragmentation_vues.sql` | `system` | Crée les 3 schémas de site, les 3 `DATABASE LINK` et les vues globales. Écarts attendus : 0. |
 | 17 | `distribution/02_panne_et_reprise.sql` | `system` | Simule la panne de Lyon (`ORA-28000` attendue), puis la reprise. |
+| 18 | `sql/12_bonus_objet.sql` | `club` | Bonus : type objet `T_MEMBRE` qui hérite de `T_PERSONNE`, méthode `anciennete`, 2 requêtes. Ne modifie aucune table. Relançable. |
  
 Ouvrir chaque script dans SQL Developer, sur une connexion `localhost:1521`, service `FREEPDB1`, puis F5 (« Exécuter le script »). Mots de passe du kit : `club/club` et `system/oracle`. Pour le script 15, créer une connexion `agent_stats` (mot de passe `agent_stats`, même service).
  
@@ -118,4 +119,5 @@ Après le chargement : 4 médiathèques, 18 992 membres, 61 224 ateliers, 353 66
 | L6 – Distribution | `l6-distribution` | Fait |
 | L7 – NoSQL | `l7-nosql` | Fait |
 | L8 – ADR-01 et ADR-02 | `main` | Fait |
+| Bonus – Objet-relationnel | `main` | Fait |
  

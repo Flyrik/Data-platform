@@ -149,3 +149,16 @@ Erreur rencontrée :
 - Rechargement complet du graphe Neo4j depuis les 4 CSV propres d'Oracle copiés dans `/donnees` (`01_load_neo4j.cypher`), suppression définitive de `nosql/prepare_data.py` et mise à jour de `nosql/neo4j/README.md`.
 
 Vérification (`nosql/neo4j/resultats_neo4j.txt`) : `4` `:Mediatheque`, `5` `:Categorie`, `18 905` `:Personne` (`C1`), `61 224` `:Atelier` et `326 369` relations `:A_RESERVE` confirmées (`C3`). Recommandations collaboratives et locales validées sur `id_personne = 7058` avec plan `PROFILE` : `NodeUniqueIndexSeek` (`2 DbHits`), `10 506 DbHits` au total, `217 144 octets` (~`212 Kio`) et `6 ms` à chaud.
+
+## Bonus – Objet-relationnel
+
+**28/12/2026**
+
+- Type `T_PERSONNE`, type `T_MEMBRE` qui en hérite, et méthode `anciennete(date)` (`sql/12_bonus_objet.sql`).
+
+Décisions :
+
+- Passer par une vue objet (`V_MEMBRE_OBJET`) : les tables du L1 ne sont pas modifiées.
+- Date donnée en paramètre à la méthode, au lieu de `SYSDATE` : le résultat reste le même quel que soit le jour où le script est relancé.
+
+Vérification : script lancé deux fois de suite sans erreur sur un Oracle neuf du kit. Le total par ancienneté donne 18 905 personnes, comme C1.
