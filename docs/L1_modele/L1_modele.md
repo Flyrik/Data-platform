@@ -33,7 +33,7 @@ Les trois motifs de rejet ne se recouvrent pas (357 opérations non valides au t
 | RG9 | Un atelier a une durée et une capacité strictement positives et un prix unitaire positif ou nul (gratuit possible). | `ck_atelier_duree`, `ck_atelier_capacite`, `ck_atelier_prix` |
 | RG10 | Une inscription relie un membre, un atelier et un instant ; un membre peut s'inscrire plusieurs fois au même atelier. | `fk_inscription_membre`, `fk_inscription_atelier`, clé `id_inscription` |
 | RG11 | Une inscription réserve au moins une place. | `ck_inscription_places` |
-| RG12 | Le montant d'une inscription est positif ou nul et vaut nb_places × prix unitaire. | `ck_inscription_montant` ; l'égalité est contrôlée par trigger (L4) |
+| RG12 | Le montant d'une inscription est positif ou nul et vaut nb_places × prix unitaire. | `ck_inscription_montant` ; le montant est calculé par le package du L4 pour les inscriptions groupées |
 | RG13 | Le statut d'une inscription est `CONFIRMEE` ou `ANNULEE`. | `ck_inscription_statut` |
 | RG14 | On ne s'inscrit pas après le début de l'atelier. | rejet au chargement (L2), trigger pour les nouvelles inscriptions (L4) |
 | RG15 | Les inscriptions passées en une fois portent le même `id_groupe` et peuvent engager plusieurs sites. | colonne `id_groupe` + index ; procédure tout-ou-rien (L4) |
